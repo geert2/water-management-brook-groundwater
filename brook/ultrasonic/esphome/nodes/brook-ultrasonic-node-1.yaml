@@ -1,0 +1,18 @@
+substitutions:
+  node_name: brook-ultrasonic-node-1
+  friendly_name: "Brook Ultrasonic Node 1"
+  sleep_minutes: "10"
+
+  # Per-node settings (see docs/field-guide.md)
+  # us_max_m: "4.5"                 # lower it if far-away objects (the brook bed in dry weather) give false readings
+  # us_pings: "7"
+  # us_min_ok: "4"
+  # vbat_scale: "4.9"
+  # vbat_ctrl_active_low: "false"   # "true" for Heltec V3.0 / V3.1
+  # bme280_address: "0x76"
+  #
+  # The sensor height above gauge zero is NOT set here: it lives in the gateway
+  # (secrets.yaml, then editable from Home Assistant).
+
+packages:
+  base: !include common-ultrasonic-node.yaml

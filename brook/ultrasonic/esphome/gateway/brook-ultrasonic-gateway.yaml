@@ -1,0 +1,64 @@
+# BROOK ULTRASONIC indoor LoRa gateway: receives the node packets (distance to the water, echo
+# quality, air temperature, humidity and pressure, battery), computes the water level on the staff
+# gauge, exposes everything to Home Assistant and uploads to openSenseMap.
+#
+# Sources: ESPHome packet_transport [R2], sx126x [R1], http_request [R6]; openSenseMap upload [R26][R27][R28]
+# (see shared/docs/REFERENCES.md).
+#
+# To add a station:
+#   1. add its secrets to secrets.yaml and an `sN_*` block under `substitutions:`
+#   2. add a provider entry under `packet_transport:`
+#   3. add a package entry under `packages:`
+#
+# Already running a brook/lite gateway? You do not need a second gateway: add this folder's
+# station-package.yaml to that gateway as an extra package (see ../README.md, "One gateway for all").
+#
+# Wi-Fi, API, OTA, the LoRa radio and the openSenseMap upload are shared with groundwater/ and
+# brook/lite/: see shared/esphome/gateway/.
+
+substitutions:
+  gateway_ap_ssid: "Brook US Gateway"
+  gateway_useragent: esphome/brook-ultrasonic-gateway
+  lora_frequency: "869525000"      # same as the node
+  # Node counted offline after 35 min without a packet (3 missed 10-minute cycles).
+  # If you change sleep_minutes on the node, set this to about 3.5 x the cycle.
+  offline_after_ms: "2100000"
+
+  # Station 1
+  s1_sensor_height: !secret station_1_sensor_height_m
+  s1_box_id: !secret station_1_osem_box_id
+  s1_token: !secret station_1_osem_token
+  s1_level_id: !secret station_1_osem_level_id
+  s1_air_temp_id: !secret station_1_osem_air_temp_id
+  s1_air_hum_id: !secret station_1_osem_air_hum_id
+  s1_pressure_id: !secret station_1_osem_pressure_id
+
+packages:
+  gateway_base: !include ../../../../shared/esphome/gateway/gateway-base.yaml
+  opensensemap: !include ../../../../shared/esphome/gateway/opensensemap.yaml
+  station1: !include
+    file: station-package.yaml
+    vars:
+      st: s1
+      st_label: "Brook"
+      node_name: brook-ultrasonic-node-1
+      sensor_height: ${s1_sensor_height}
+      near_m: "0.40"               # "Water Near Sensor" below this distance (blind zone ~0.22 m + margin)
+      box_id: ${s1_box_id}
+      token: ${s1_token}
+      level_id: ${s1_level_id}
+      air_temp_id: ${s1_air_temp_id}
+      air_hum_id: ${s1_air_hum_id}
+      pressure_id: ${s1_pressure_id}
+
+esphome:
+  name: brook-ultrasonic-gateway
+  friendly_name: "Brook Ultrasonic Gateway"
+
+# A receiver needs the key of each provider (node) it listens to [R2].
+packet_transport:
+  - platform: sx126x
+    id: lora_transport
+    providers:
+      - name: brook-ultrasonic-node-1
+        encryption: !secret lora_encryption_key

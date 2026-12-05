@@ -1,6 +1,6 @@
 # References and source check
 
-*Shared by `groundwater/` and `brook/lite/` (and the code in `shared/`): the `[R#]` tags in their YAML comments and docs point here.*
+*Shared by `groundwater/`, `brook/lite/` and `brook/ultrasonic/` (and the code in `shared/`): the `[R#]` tags in their YAML comments and docs point here.*
 
 > **Frequency note:** [R25] covers the 868.0-868.6 MHz sub-band used by `groundwater/` (868.1 MHz, 1 % duty cycle). `brook/lite/` (and `brook/full/`) use 869.525 MHz in the 869.40-869.65 MHz sub-band, which has a 10 % duty-cycle limit; check the 869.4 MHz row of ERC Rec. 70-03 for your country. The primary CEPT text has not been read for either.
 
@@ -55,6 +55,8 @@ the firmware has not been run on hardware.
 | R22 | [Semtech AN1200.13 LoRa Modem Designer's Guide](https://www.mouser.com/pdfdocs/semtech-lora-modem-design.pdf) | Time-on-air formula. Calculated here for SF9, 125 kHz, CR 4/5, 8 preamble symbols, CRC on: 30 B = 226 ms, 50 B = 329 ms, 70 B = 411 ms, 90 B = 513 ms, 110 B = 595 ms | Formula applied by script |
 | R23 | [Analog Devices (Maxim) DS18B20](https://www.analog.com/en/products/ds18b20.html) | 12-bit conversion takes up to 750 ms; ±0.5 °C accuracy; 4.7 kΩ pull-up on the data line | Figures confirmed in datasheet copies found by search |
 | R24 | [Adafruit BME280 guide](https://learn.adafruit.com/adafruit-bme280-humidity-barometric-pressure-temperature-sensor-breakout) | ±3 % RH, ±1 hPa, ±1 °C; address 0x77 by default, 0x76 with SDO to GND (many cheap modules ship at 0x76) | Seen in search |
+| R29 | JSN-SR04T V3.0 manual: [LaskaKit copy (PDF)](https://www.laskakit.cz/user/related_files/jsn-sr04t-3_0-2.pdf); [ProtoSupplies product notes](https://protosupplies.com/product/jsn-sr04t-v3-0-waterproof-ultrasonic-range-finder/) | Supply 3.0 to 5.5 V, < 8 mA, 40 kHz, range about 20 to 600 cm, ±1 cm, beam about 75° (±37.5°), trigger ≥ 10 µs, pulse-width echo (default mode). Several users report weaker or unstable echoes at 3.3 V than at 5 V and recommend a 20 µs trigger; V2.0 modules are 25 to 450 cm | Seen in search |
+| R30 | Speed of sound in air: [Engineering ToolBox table](https://www.engineeringtoolbox.com/air-speed-sound-d_603.html) (331.4 m/s at 0 °C, 343.3 m/s at 20 °C), Cramer (1993) *JASA* 93 p. 2510 via the [sengpielaudio calculator](https://sengpielaudio.com/calculator-airpressure.htm) | `speed_of_sound_ms()`: 331.4 + 0.6 T + 0.0124 RH, within about 0.4 % of Cramer between -10 and 35 °C. ESPHome's `ultrasonic` uses a fixed 343 m/s (read in its source, ESPHome 2026.11.2) | Seen in search; ESPHome source read |
 
 ## 5. Regulation and cloud service
 

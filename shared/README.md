@@ -10,13 +10,13 @@
 | :-- | :-- | :-- |
 | `heltec-v3/board.yaml` | ESP32-S3, 8 MB flash, ESP-IDF | everything below |
 | `heltec-v3/lora.yaml` | SPI + SX1262 radio; set `lora_frequency` | nodes and gateways |
-| `heltec-v3/node-base.yaml` | 80 MHz CPU, logger, Vext / battery-divider / LED outputs, 1-Wire on `GPIO4`, I²C on `GPIO41/42` (50 kHz), battery sensor, deep sleep, `water_calc.h` | groundwater and brook lite nodes |
+| `heltec-v3/node-base.yaml` | 80 MHz CPU, logger, Vext / battery-divider / LED outputs, 1-Wire on `GPIO4`, I²C on `GPIO41/42` (50 kHz), battery sensor, deep sleep, `water_calc.h` | groundwater, brook lite and brook ultrasonic nodes |
 | `sensors/tl136-adc-esp.yaml` | TL-136 shunt voltage on `GPIO5`, ESP32 ADC (`depth_voltage`) | groundwater (default), brook lite |
 | `sensors/tl136-adc-ads1115.yaml` | the same via an ADS1115, differential A0-A1 | groundwater (option) |
 | `sensors/ec-sen0244-adc.yaml` | EC module output on `GPIO6` (`ec_voltage`) | groundwater, brook lite |
-| `gateway/gateway-base.yaml` | Wi-Fi, Home Assistant API, OTA, LoRa radio, Wi-Fi signal sensor, `water_calc.h`; set `gateway_ap_ssid`, `lora_frequency` | both gateways |
-| `gateway/opensensemap.yaml` | `upload_to_opensensemap` script (lists of sensor IDs, values and decimals; NaN values are skipped); set `gateway_useragent` | both gateways |
-| `include/water_calc.h` | `tl136_loop_ma()`, `tl136_column_m()`, `sen0244_ec25()` | lambdas in nodes and gateways |
+| `gateway/gateway-base.yaml` | Wi-Fi, Home Assistant API, OTA, LoRa radio, Wi-Fi signal sensor, `water_calc.h`; set `gateway_ap_ssid`, `lora_frequency` | all three gateways |
+| `gateway/opensensemap.yaml` | `upload_to_opensensemap` script (lists of sensor IDs, values and decimals; NaN values are skipped); set `gateway_useragent` | all three gateways |
+| `include/water_calc.h` | `tl136_loop_ma()`, `tl136_column_m()`, `sen0244_ec25()`; for the ultrasonic station `speed_of_sound_ms()`, `ultrasonic_corrected_m()`, `median_valid_m()` | lambdas in nodes and gateways |
 
 **How a project uses them:** as ESPHome packages, with a path relative to the project file, for example in `groundwater/esphome/nodes/common-well-node.yaml`:
 
@@ -29,6 +29,8 @@ packages:
 `brook/lite/` is one folder deeper, so it uses `../../../../shared/...`.
 
 **Overriding defaults:** a shared file sets defaults in its own `substitutions:` (for example `vbat_ctrl_active_low`, `lora_frequency`). A value in the project's `substitutions:` always wins.
+
+**`brook/ultrasonic/`** uses only `node-base.yaml` (no TL-136 or EC input), the gateway files and `water_calc.h`.
 
 **Not shared (on purpose):** packet layout (`packet_transport` sensors), the measurement script (boost switch, warm-up, low-battery behaviour), calibration and per-station logic. These differ between a well and a brook.
 
