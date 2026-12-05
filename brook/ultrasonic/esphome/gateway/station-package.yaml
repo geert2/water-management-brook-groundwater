@@ -1,0 +1,175 @@
+# Everything the gateway needs for ONE ultrasonic brook station. Instantiated from
+# brook-ultrasonic-gateway.yaml with these variables: st, st_label, node_name, sensor_height,
+# near_m, box_id, token, level_id, air_temp_id, air_hum_id, pressure_id.
+# remote_id / broadcast_id behaviour: ESPHome packet_transport [R2].
+# The remote_id values (d, n, s, at, ah, ap, v) must match `broadcast_id` in common-ultrasonic-node.yaml.
+
+globals:
+  - id: ${st}_last_rx_ms
+    type: uint32_t
+    initial_value: '0'
+  - id: ${st}_seen
+    type: bool
+    initial_value: 'false'
+
+number:
+  # Height of the SENSOR FACE (the round transducer) above the ZERO of the staff gauge.
+  # Adjustable from Home Assistant, survives reboots. See docs/field-guide.md section 4, step 4.
+  - platform: template
+    id: ${st}_sensor_height
+    name: "${st_label} Sensor Height Above Gauge Zero"
+    unit_of_measurement: "m"
+    device_class: distance
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_value: ${sensor_height}
+    min_value: -2
+    max_value: 10
+    step: 0.005
+    mode: box
+
+sensor:
+  - platform: packet_transport
+    provider: ${node_name}
+    id: ${st}_distance_m
+    remote_id: d
+    internal: false
+    name: "${st_label} Distance To Water"
+    unit_of_measurement: "m"
+    device_class: distance
+    state_class: measurement
+    accuracy_decimals: 3
+    on_value:
+      then:
+        - component.update: ${st}_level
+
+  # Water level on the staff gauge = sensor height above gauge zero - distance to the water.
+  - platform: template
+    id: ${st}_level
+    name: "${st_label} Water Level"
+    unit_of_measurement: "m"
+    device_class: distance
+    state_class: measurement
+    accuracy_decimals: 3
+    update_interval: never
+    lambda: |-
+      float d = id(${st}_distance_m).state;
+      if (isnan(d)) return NAN;
+      return id(${st}_sensor_height).state - d;
+
+  - platform: packet_transport
+    provider: ${node_name}
+    id: ${st}_echo_count
+    remote_id: "n"
+    internal: false
+    name: "${st_label} Valid Echoes"
+    icon: mdi:waveform
+    state_class: measurement
+    entity_category: diagnostic
+    accuracy_decimals: 0
+
+  - platform: packet_transport
+    provider: ${node_name}
+    id: ${st}_echo_spread
+    remote_id: s
+    internal: false
+    name: "${st_label} Echo Spread"
+    unit_of_measurement: "m"
+    icon: mdi:arrow-expand-vertical
+    state_class: measurement
+    entity_category: diagnostic
+    accuracy_decimals: 3
+
+  # BME280 in a radiation shield next to the ultrasonic sensor
+  - platform: packet_transport
+    provider: ${node_name}
+    id: ${st}_air_temp
+    remote_id: at
+    internal: false
+    name: "${st_label} Air Temperature"
+    unit_of_measurement: "°C"
+    device_class: temperature
+    state_class: measurement
+    accuracy_decimals: 1
+
+  - platform: packet_transport
+    provider: ${node_name}
+    id: ${st}_air_humidity
+    remote_id: ah
+    internal: false
+    name: "${st_label} Air Humidity"
+    unit_of_measurement: "%"
+    device_class: humidity
+    state_class: measurement
+    accuracy_decimals: 0
+
+  - platform: packet_transport
+    provider: ${node_name}
+    id: ${st}_air_pressure
+    remote_id: ap
+    internal: false
+    name: "${st_label} Air Pressure"
+    unit_of_measurement: "hPa"
+    device_class: atmospheric_pressure
+    state_class: measurement
+    accuracy_decimals: 1
+
+  # The battery value is the last one in each packet, so it triggers the upload.
+  - platform: packet_transport
+    provider: ${node_name}
+    id: ${st}_battery_v
+    remote_id: v
+    internal: false
+    name: "${st_label} Battery Voltage"
+    unit_of_measurement: "V"
+    device_class: voltage
+    state_class: measurement
+    entity_category: diagnostic
+    accuracy_decimals: 2
+    on_value:
+      then:
+        - lambda: |-
+            id(${st}_last_rx_ms) = millis();
+            id(${st}_seen) = true;
+        - delay: 1s
+        - script.execute:
+            id: upload_to_opensensemap      # shared/esphome/gateway/opensensemap.yaml
+            box_id: "${box_id}"
+            token: "${token}"
+            sensor_ids: !lambda |-
+              return std::vector<std::string>{"${level_id}", "${air_temp_id}", "${air_hum_id}", "${pressure_id}"};
+            values: !lambda |-
+              // No valid echo -> no level upload (NaN values are skipped by the upload script)
+              return std::vector<float>{id(${st}_level).state, id(${st}_air_temp).state,
+                                        id(${st}_air_humidity).state, id(${st}_air_pressure).state};
+            decimals: !lambda 'return std::vector<int>{3, 1, 0, 1};'
+
+binary_sensor:
+  # No usable echo in the last reading (fewer than us_min_ok valid pings): something in the
+  # beam, the water inside the blind zone, ice/snow on the transducer, or a wiring fault.
+  - platform: template
+    name: "${st_label} No Echo"
+    icon: mdi:access-point-off
+    entity_category: diagnostic
+    lambda: |-
+      if (!id(${st}_seen)) return {};
+      return isnan(id(${st}_distance_m).state);
+
+  # The water is close to the sensor (flood). Closer than ~0.22 m the sensor is blind, so the
+  # level can be HIGHER than shown, and the next readings may become "No Echo".
+  - platform: template
+    name: "${st_label} Water Near Sensor"
+    icon: mdi:waves-arrow-up
+    lambda: |-
+      float d = id(${st}_distance_m).state;
+      if (isnan(d)) return {};
+      return d < ${near_m};
+
+  - platform: template
+    name: "${st_label} Node Online"
+    device_class: connectivity
+    entity_category: diagnostic
+    lambda: |-
+      if (!id(${st}_seen)) return false;
+      return (uint32_t) (millis() - id(${st}_last_rx_ms)) < ${offline_after_ms};

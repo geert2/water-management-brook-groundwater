@@ -1,0 +1,98 @@
+# Paste into a Home Assistant dashboard using "Manual card" (YAML editor).
+# BROOK ULTRASONIC: water level from above, echo quality, air temperature, humidity and pressure.
+#
+# ENTITY IDs: Home Assistant builds them from the device name plus the entity name,
+# e.g. sensor.brook_ultrasonic_gateway_brook_water_level.
+# Check the real IDs under Settings > Devices & services > ESPHome > Brook Ultrasonic Gateway
+# and, if they differ, use find-and-replace on the prefix.
+
+type: vertical-stack
+cards:
+  - type: markdown
+    content: |
+      ## Brook (ultrasonic station)
+      Water level on the staff gauge, measured from above without touching the water,
+      plus air temperature, humidity and pressure. New reading every 10 minutes.
+
+  - type: horizontal-stack
+    cards:
+      - type: gauge
+        entity: sensor.brook_ultrasonic_gateway_brook_water_level
+        name: Water Level
+        unit: m
+        min: 0
+        max: 2
+        needle: true
+        severity:
+          green: 0       # normal flow
+          yellow: 1.2    # high water - adjust to your staff gauge
+          red: 1.6       # near bank-full / flood - adjust to your site
+
+      - type: gauge
+        entity: sensor.brook_ultrasonic_gateway_brook_valid_echoes
+        name: Valid Echoes
+        min: 0
+        max: 7
+        needle: true
+        severity:
+          red: 0
+          yellow: 4      # fewer than 4 of 7 -> no level ("No Echo")
+          green: 6
+
+  - type: entities
+    title: Brook - telemetry and node health
+    show_header_toggle: false
+    entities:
+      - entity: binary_sensor.brook_ultrasonic_gateway_brook_node_online
+        name: Node online
+      - entity: binary_sensor.brook_ultrasonic_gateway_brook_water_near_sensor
+        name: Water near sensor (flood)
+      - entity: binary_sensor.brook_ultrasonic_gateway_brook_no_echo
+        name: No echo
+      - entity: sensor.brook_ultrasonic_gateway_brook_distance_to_water
+        name: Distance to water
+        icon: mdi:arrow-expand-down
+      - entity: sensor.brook_ultrasonic_gateway_brook_echo_spread
+        name: Echo spread
+      - entity: sensor.brook_ultrasonic_gateway_brook_air_temperature
+        name: Air temperature
+        icon: mdi:thermometer
+      - entity: sensor.brook_ultrasonic_gateway_brook_air_humidity
+        name: Air humidity
+        icon: mdi:water-percent
+      - entity: sensor.brook_ultrasonic_gateway_brook_air_pressure
+        name: Air pressure
+        icon: mdi:gauge
+      - entity: sensor.brook_ultrasonic_gateway_brook_battery_voltage
+        name: Node battery (Li-ion)
+        icon: mdi:battery-high
+      - entity: sensor.brook_ultrasonic_gateway_brook_water_level
+        name: Last LoRa packet
+        secondary_info: last-updated
+      - entity: number.brook_ultrasonic_gateway_brook_sensor_height_above_gauge_zero
+        name: Sensor height above gauge zero (editable)
+
+  - type: history-graph
+    title: Brook - 48 h water level
+    hours_to_show: 48
+    entities:
+      - entity: sensor.brook_ultrasonic_gateway_brook_water_level
+        name: Water level (m)
+
+  - type: history-graph
+    title: Brook - 7-day water level and echo quality
+    hours_to_show: 168
+    entities:
+      - entity: sensor.brook_ultrasonic_gateway_brook_water_level
+        name: Water level (m)
+      - entity: sensor.brook_ultrasonic_gateway_brook_echo_spread
+        name: Echo spread (m)
+
+  - type: history-graph
+    title: Brook - 7-day air temperature and pressure
+    hours_to_show: 168
+    entities:
+      - entity: sensor.brook_ultrasonic_gateway_brook_air_temperature
+        name: Air (°C)
+      - entity: sensor.brook_ultrasonic_gateway_brook_air_pressure
+        name: Air pressure (hPa)

@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 620" width="1000" height="620" font-family="Arial, Helvetica, sans-serif">
+<rect width="1000" height="620" fill="#ffffff"/>
+<text x="24" y="34" font-size="20" font-weight="bold" fill="#222">Brook ultrasonic node - wiring overview (Heltec WiFi LoRa 32 V3)</text>
+<text x="24" y="56" font-size="13" fill="#555">Red = switched 3.3 V (Vext, off during sleep), black = GND, blue = signals. Crossing wires are NOT connected unless a dot is drawn.</text>
+
+<!-- battery -->
+<rect x="40" y="100" width="150" height="66" rx="8" fill="#fff3e0" stroke="#ef6c00" stroke-width="2"/>
+<text x="115" y="126" font-size="13" text-anchor="middle" font-weight="bold" fill="#222">2 x 18650 Li-ion</text>
+<text x="115" y="146" font-size="12" text-anchor="middle" fill="#222">(protected, in parallel)</text>
+<line x1="190" y1="133" x2="260" y2="133" stroke="#ef6c00" stroke-width="2.5"/>
+<text x="225" y="125" font-size="11" text-anchor="middle" fill="#222">BAT</text>
+
+<!-- Heltec -->
+<rect x="260" y="80" width="220" height="460" rx="8" fill="#eceff1" stroke="#37474f" stroke-width="2"/>
+<text x="370" y="108" font-size="15" text-anchor="middle" font-weight="bold" fill="#222">Heltec V3</text>
+<text x="370" y="126" font-size="12" text-anchor="middle" fill="#222">ESP32-S3 + SX1262</text>
+<text x="370" y="142" font-size="12" text-anchor="middle" fill="#222">868 MHz antenna</text>
+<text x="470" y="203" font-size="13" text-anchor="end" font-weight="bold" fill="#c62828">Vext 3.3 V</text>
+<text x="470" y="253" font-size="13" text-anchor="end" font-weight="bold" fill="#222">GND</text>
+<text x="470" y="303" font-size="13" text-anchor="end" font-weight="bold" fill="#1565c0">GPIO6 (Trig)</text>
+<text x="470" y="353" font-size="13" text-anchor="end" font-weight="bold" fill="#1565c0">GPIO7 (Echo)</text>
+<text x="470" y="433" font-size="13" text-anchor="end" font-weight="bold" fill="#1565c0">GPIO41 (SDA)</text>
+<text x="470" y="483" font-size="13" text-anchor="end" font-weight="bold" fill="#1565c0">GPIO42 (SCL)</text>
+<text x="370" y="520" font-size="11" text-anchor="middle" fill="#555">GPIO1 + GPIO37: battery divider</text>
+
+<!-- JSN board -->
+<rect x="700" y="170" width="200" height="210" rx="8" fill="#e3f2fd" stroke="#1565c0" stroke-width="2"/>
+<text x="800" y="160" font-size="14" text-anchor="middle" font-weight="bold" fill="#222">JSN-SR04T-3.0 board</text>
+<text x="710" y="203" font-size="13" font-weight="bold" fill="#222">5V (VCC)</text>
+<text x="710" y="253" font-size="13" font-weight="bold" fill="#222">GND</text>
+<text x="710" y="303" font-size="13" font-weight="bold" fill="#222">Trig</text>
+<text x="710" y="353" font-size="13" font-weight="bold" fill="#222">Echo</text>
+<text x="890" y="370" font-size="11" text-anchor="end" fill="#555">mode pad open (mode 0)</text>
+
+<!-- wires to JSN -->
+<line x1="480" y1="198" x2="700" y2="198" stroke="#c62828" stroke-width="2.5"/>
+<line x1="480" y1="248" x2="700" y2="248" stroke="#222" stroke-width="2.5"/>
+<line x1="480" y1="298" x2="700" y2="298" stroke="#1565c0" stroke-width="2.5"/>
+<line x1="480" y1="348" x2="560" y2="348" stroke="#1565c0" stroke-width="2.5"/>
+<rect x="560" y="338" width="60" height="20" fill="#fff" stroke="#222" stroke-width="2"/>
+<text x="590" y="353" font-size="12" text-anchor="middle" fill="#222">1 kΩ</text>
+<line x1="620" y1="348" x2="700" y2="348" stroke="#1565c0" stroke-width="2.5"/>
+<text x="590" y="378" font-size="11" text-anchor="middle" fill="#555">no divider at 3.3 V</text>
+
+<!-- transducer -->
+<line x1="900" y1="275" x2="950" y2="275" stroke="#444" stroke-width="4"/>
+<line x1="950" y1="275" x2="950" y2="520" stroke="#444" stroke-width="4"/>
+<text x="940" y="420" font-size="11" text-anchor="end" fill="#555">2.5 m cable</text>
+<text x="940" y="434" font-size="11" text-anchor="end" fill="#555">(do not cut)</text>
+<rect x="925" y="520" width="50" height="26" rx="6" fill="#455a64"/>
+<text x="912" y="537" font-size="12" text-anchor="end" font-weight="bold" fill="#222">transducer</text>
+<text x="912" y="552" font-size="11" text-anchor="end" fill="#555">outside, face down</text>
+<path d="M935 548 L905 600 M965 548 L995 600" stroke="#90a4ae" stroke-width="1.5" stroke-dasharray="4 3"/>
+
+<!-- BME280 -->
+<rect x="700" y="410" width="160" height="120" rx="8" fill="#e8f5e9" stroke="#2e7d32" stroke-width="2"/>
+<text x="780" y="400" font-size="14" text-anchor="middle" font-weight="bold" fill="#222">BME280 (0x76)</text>
+<text x="710" y="438" font-size="12" font-weight="bold" fill="#222">VIN</text>
+<text x="710" y="463" font-size="12" font-weight="bold" fill="#222">GND</text>
+<text x="710" y="488" font-size="12" font-weight="bold" fill="#222">SDA</text>
+<text x="710" y="513" font-size="12" font-weight="bold" fill="#222">SCL</text>
+<text x="850" y="463" font-size="11" text-anchor="end" fill="#555">in radiation</text>
+<text x="850" y="477" font-size="11" text-anchor="end" fill="#555">shield, &lt; 1 m</text>
+
+<line x1="650" y1="198" x2="650" y2="433" stroke="#c62828" stroke-width="2.5"/>
+<circle cx="650" cy="198" r="4.5" fill="#c62828"/>
+<line x1="650" y1="433" x2="700" y2="433" stroke="#c62828" stroke-width="2.5"/>
+<line x1="670" y1="248" x2="670" y2="458" stroke="#222" stroke-width="2.5"/>
+<circle cx="670" cy="248" r="4.5" fill="#222"/>
+<line x1="670" y1="458" x2="700" y2="458" stroke="#222" stroke-width="2.5"/>
+<line x1="480" y1="428" x2="530" y2="428" stroke="#1565c0" stroke-width="2.5"/>
+<line x1="530" y1="428" x2="530" y2="483" stroke="#1565c0" stroke-width="2.5"/>
+<line x1="530" y1="483" x2="700" y2="483" stroke="#1565c0" stroke-width="2.5"/>
+<line x1="480" y1="478" x2="515" y2="478" stroke="#1565c0" stroke-width="2.5"/>
+<line x1="515" y1="478" x2="515" y2="508" stroke="#1565c0" stroke-width="2.5"/>
+<line x1="515" y1="508" x2="700" y2="508" stroke="#1565c0" stroke-width="2.5"/>
+
+<text x="24" y="604" font-size="12" fill="#555">Optional 5 V supply for weak echoes / V2.0 boards: MT3608 at 5.0 V from Vext, and a 1 kΩ / 2 kΩ divider on Echo (docs/wiring.md section 3).</text>
+</svg>

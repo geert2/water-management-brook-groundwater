@@ -1,0 +1,216 @@
+# BROOK ULTRASONIC field node (Heltec WiFi LoRa 32 V3), battery powered.
+# The "nothing in the water" station: every sensor stays above the water.
+# Measures:
+#   * distance from the sensor face DOWN to the water surface (JSN-SR04T waterproof ultrasonic sensor),
+#     as the median of several pings, corrected for the speed of sound with the BME280 air temperature
+#     and humidity
+#   * air temperature, relative humidity and pressure (BME280, in a radiation shield next to the sensor)
+#   * battery voltage (diagnostic)
+# The gateway turns "distance to the water" into the water level on the staff gauge:
+#   level = sensor height above gauge zero - distance.
+#
+# Both sensors run from Vext (3.3 V, switched off during deep sleep). The JSN-SR04T V3.0 is specified
+# for 3.0-5.5 V [R29]; at 3.3 V its echo output is 3.3 V, so it connects to the ESP32-S3 directly
+# (through 1 kohm). If the echoes are weak at your distance, see docs/wiring.md section 3 (5 V option).
+#
+# Sources for the settings below are listed in shared/docs/REFERENCES.md ([R#] tags in comments):
+#   sx126x / packet_transport / deep_sleep / bme280 ...  -> ESPHome component docs [R1]-[R9]
+#   Heltec V3 pins, battery divider, Vext, TCXO          -> [R10]-[R14]
+#   JSN-SR04T                                            -> [R29]; speed of sound -> [R30]
+#
+# The board, LoRa radio, Vext/battery/LED outputs, I2C bus, battery sensor, deep sleep and the
+# formulas are shared with groundwater/ and brook/lite/: see shared/esphome/.
+
+packages:
+  node_base: !include ../../../../shared/esphome/heltec-v3/node-base.yaml
+
+substitutions:
+  # --- timing ---
+  sleep_minutes: "10"            # time between readings (a 0-30 s random jitter is added)
+  low_battery_v: "3.4"           # below this, skip measuring and sleep longer (ignored if the reading is < 2 V)
+  low_battery_sleep_minutes: "120"
+  tx_wait: 1500ms                # airtime + margin before the radio sleeps [R22]
+  # --- ultrasonic (JSN-SR04T) ---
+  us_trigger_pin: GPIO6
+  us_echo_pin: GPIO7
+  us_warmup: 300ms               # JSN-SR04T start-up after Vext is switched on
+  us_pings: "7"                  # pings per reading; the median is sent
+  us_ping_interval: 120ms        # >= 60 ms between pings, or the previous echo is still ringing [R29]
+  us_min_ok: "4"                 # at least this many valid pings, or the distance is sent as unknown (NaN)
+  us_min_m: "0.22"               # blind zone: anything closer is not a real echo [R29]
+  us_max_m: "4.5"                # longest distance you trust (V3.0 up to ~6 m at 5 V, less at 3.3 V)
+  us_pulse: 20us                 # trigger pulse; 20 us is more reliable than 10 us at 3.3 V [R29]
+  # Battery divider and board revision (vbat_scale, vbat_ctrl_active_low, vext_active_low):
+  # defaults in shared/esphome/heltec-v3/node-base.yaml, override them in the node file.
+  # --- LoRa: 869.525 MHz (869.4-869.65 MHz sub-band, 10 % duty cycle) [R25] ---
+  lora_frequency: "869525000"
+  # --- BME280 ---
+  bme280_address: "0x76"
+
+esphome:
+  name: ${node_name}
+  friendly_name: ${friendly_name}
+  on_boot:
+    # The BME280 and the JSN-SR04T are powered from Vext; the BME280 is probed once during setup,
+    # so the rail must be ON before it is set up.
+    # Priority 750 = after the GPIO output exists (800) and before sensors (600).
+    - priority: 750
+      then:
+        - output.turn_on: vext_power
+        - lambda: 'delay(30);'
+    - priority: -100
+      then:
+        - script.execute: measure_and_sleep
+
+globals:
+  # Raw pings of one reading (metres at ESPHome's fixed 343 m/s, NaN = no echo)
+  - id: us_samples
+    type: std::vector<float>
+    restore_value: false
+
+# The node only transmits, once per cycle, when the script calls component.update.
+packet_transport:
+  - platform: sx126x
+    id: lora_transport
+    update_interval: never
+    encryption: !secret lora_encryption_key
+    sensors:
+      # Short broadcast IDs keep the frame small. The gateway maps them with `remote_id:`.
+      - id: distance_m
+        broadcast_id: d
+      - id: echo_count
+        broadcast_id: "n"
+      - id: echo_spread_m
+        broadcast_id: s
+      - id: air_temp_c
+        broadcast_id: at
+      - id: air_humidity
+        broadcast_id: ah
+      - id: air_pressure
+        broadcast_id: ap
+      - id: battery_voltage_v       # last: the gateway uploads when it arrives
+        broadcast_id: v
+
+sensor:
+  # 1. Air temperature, relative humidity and pressure (BME280 in a radiation shield).
+  #    The temperature and humidity also correct the speed of sound [R30].
+  #    Address 0x76 (SDO to GND) or 0x77 (SDO to VCC) [R5][R24].
+  - platform: bme280_i2c
+    id: bme280_hub
+    address: ${bme280_address}
+    update_interval: never
+    temperature:
+      id: air_temp_c
+      name: "Air Temperature"
+      oversampling: 1x
+    humidity:
+      id: air_humidity
+      name: "Air Humidity"
+      oversampling: 1x
+    pressure:
+      id: air_pressure
+      name: "Air Pressure"
+      oversampling: 1x
+
+  # 2. One ping of the JSN-SR04T. ESPHome's `ultrasonic` sensor is interrupt driven: update() sends the
+  #    trigger pulse, the value (or NaN for no echo) arrives a few tens of ms later. Every value is
+  #    collected in us_samples; the script takes the median.
+  - platform: ultrasonic
+    id: us_ping_m
+    internal: true
+    trigger_pin: ${us_trigger_pin}
+    echo_pin: ${us_echo_pin}
+    pulse_time: ${us_pulse}
+    timeout: 5m
+    update_interval: never
+    on_value:
+      then:
+        - lambda: 'id(us_samples).push_back(x);'
+
+  # 3. Distance from the sensor face to the water (m): median of the valid pings, corrected for the
+  #    speed of sound. Published by the script, not polled.
+  - platform: template
+    id: distance_m
+    name: "Distance To Water"
+    unit_of_measurement: "m"
+    accuracy_decimals: 3
+    update_interval: never
+
+  # 4. Number of valid pings in this reading (quality: 7 of 7 is a clean echo)
+  - platform: template
+    id: echo_count
+    name: "Valid Echoes"
+    accuracy_decimals: 0
+    update_interval: never
+
+  # 5. Spread of the valid pings (max - min, m). Large = waves, rain, foam or a side echo.
+  - platform: template
+    id: echo_spread_m
+    name: "Echo Spread"
+    unit_of_measurement: "m"
+    accuracy_decimals: 3
+    update_interval: never
+
+  # 6. Node battery voltage `battery_voltage_v`: shared/esphome/heltec-v3/node-base.yaml.
+
+script:
+  - id: measure_and_sleep
+    mode: single
+    then:
+      # Wake-up flash + battery reading with the divider enabled
+      - output.turn_on: status_led
+      - output.turn_on: vbat_adc_enable
+      - delay: 50ms
+      - component.update: battery_voltage_v
+      - output.turn_off: vbat_adc_enable
+      - output.turn_off: status_led
+
+      # Low battery: report the voltage only, then sleep much longer
+      - if:
+          condition:
+            # Below 2 V (or NaN) the divider is not connected (wrong vbat_ctrl_active_low?),
+            # not an empty cell: do not lock the node into low-battery mode.
+            lambda: |-
+              float v = id(battery_voltage_v).state;
+              return !isnan(v) && v > 2.0f && v < ${low_battery_v};
+          then:
+            - output.turn_off: vext_power
+            - component.update: lora_transport
+            - delay: ${tx_wait}
+            - sx126x.set_mode_sleep:
+            - deep_sleep.enter:
+                id: deep_sleep_control
+                sleep_duration: !lambda 'return (uint32_t) ${low_battery_sleep_minutes} * 60000UL;'
+
+      # Normal cycle
+      # a) Air first: its temperature and humidity are needed for the speed of sound.
+      - output.turn_on: vext_power         # already on since boot; harmless
+      - component.update: bme280_hub
+      # b) Ultrasonic: let the JSN-SR04T start up, then a burst of pings.
+      - delay: ${us_warmup}
+      - lambda: 'id(us_samples).clear();'
+      - repeat:
+          count: ${us_pings}
+          then:
+            - component.update: us_ping_m
+            - delay: ${us_ping_interval}
+      - output.turn_off: vext_power
+      # c) Median of the valid pings, corrected for air temperature and humidity
+      #    (shared/esphome/include/water_calc.h)
+      - lambda: |-
+          int n_ok = 0;
+          float spread = NAN;
+          float raw = median_valid_m(id(us_samples), ${us_min_m}, ${us_max_m}, ${us_min_ok}, n_ok, spread);
+          float t = id(air_temp_c).state, rh = id(air_humidity).state;
+          id(distance_m).publish_state(ultrasonic_corrected_m(raw, t, rh));
+          id(echo_count).publish_state(n_ok);
+          id(echo_spread_m).publish_state(isnan(spread) ? NAN : ultrasonic_corrected_m(spread, t, rh));
+          ESP_LOGW("us", "pings ok %d/%d, median %.3f m (raw), spread %.3f m, air %.1f C %.0f %%",
+                   n_ok, (int) id(us_samples).size(), raw, spread, t, rh);
+      - component.update: lora_transport   # broadcast all values
+      - delay: ${tx_wait}
+      - sx126x.set_mode_sleep:
+      - deep_sleep.enter:
+          id: deep_sleep_control
+          # random 0-30 s jitter keeps several nodes from colliding over time
+          sleep_duration: !lambda 'return (uint32_t) ${sleep_minutes} * 60000UL + (random_uint32() % 30000UL);'

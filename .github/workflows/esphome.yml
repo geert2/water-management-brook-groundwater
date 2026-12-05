@@ -18,6 +18,8 @@ jobs:
             files: nodes/water-well-node-1.yaml nodes/water-well-node-2.yaml nodes/water-well-node-example-ads1115.yaml gateway/water-well-gateway.yaml
           - project: brook/lite
             files: nodes/brook-lite-node-1.yaml gateway/brook-lite-gateway.yaml
+          - project: brook/ultrasonic
+            files: nodes/brook-ultrasonic-node-1.yaml gateway/brook-ultrasonic-gateway.yaml
           - project: brook/full
             files: brook_sensor_node.yaml brook_gateway.yaml brook_air_quality.yaml
     steps:
@@ -49,6 +51,8 @@ jobs:
           - groundwater/esphome/gateway/water-well-gateway.yaml
           - brook/lite/esphome/nodes/brook-lite-node-1.yaml
           - brook/lite/esphome/gateway/brook-lite-gateway.yaml
+          - brook/ultrasonic/esphome/nodes/brook-ultrasonic-node-1.yaml
+          - brook/ultrasonic/esphome/gateway/brook-ultrasonic-gateway.yaml
           - brook/full/esphome/brook_sensor_node.yaml
           - brook/full/esphome/brook_gateway.yaml
           - brook/full/esphome/brook_air_quality.yaml
