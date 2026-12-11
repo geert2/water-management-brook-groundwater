@@ -1,13 +1,13 @@
 # Real-time groundwater for field and crop decisions
 
-*Background and project proposal, version of 26 November 2026. Copied from the project's working document; all thresholds are starting values to calibrate, not prescriptions.*
+*Background and project proposal, version of 11 December 2026. Copied from the project's working document; all thresholds are starting values to calibrate, not prescriptions.*
 
 ## Summary
 
 We propose a citizen-science network of low-cost groundwater sensors that tells farmers, field by field, **how many days a crop still has before it loses contact with the groundwater**. That one number drives the main decisions: when to hold water back, when to work the land, when to irrigate, and which crop to grow where.
 
 - **Why now:** rain is more erratic and evapotranspiration higher. In 2026 East Flanders banned pumping from most small watercourses, while official shallow-groundwater monitoring in our area has shrunk to one campaign a year.
-- **What we build:** hourly water-level sensors (TL-136, LoRa radio), one per hydrologically uniform zone on sandy soil and more on loam or uneven fields. The data feed a daily water balance and a traffic light per field.
+- **What we build:** hourly groundwater sensors (TL-136 water level plus water temperature and EC, LoRa radio), one per hydrologically uniform zone on sandy soil and more on loam or uneven fields. The data feed a daily water balance and a traffic light per field.
 - **What we test:** a one-season pilot on 3–5 fields in Deinze/Nevele, Lievegem and Zulte, logging every decision against the indicator and refining thresholds over winter 2027–28.
 - **What we need:** partner farmers, a project partner for funding (LEADER Meetjesland-Leievallei, #Regiokracht in 2027), and access to INBO probe series for validation.
 
@@ -108,10 +108,26 @@ On sand, one sensor per hydrologically uniform zone is usually enough; loam, une
 
 **Hardware**
 
-- **Sensor:** TL-136 pressure transducer, 4–20 mA, 24 V, 5 m vented cable. Range 0–3 m for most sites, 0–4 m in Deinze/Nevele or on sand ridges, 0–2 m in tubes up to 2 m. Mount 20–30 cm below the lowest expected level. Error 0.2–0.5% of full scale (6–15 mm at 0–3 m).
+- **Sensor:** TL-136 pressure transducer, 4–20 mA, powered at 18 V by the boost converter, 5 m vented cable. Options per measuring point are in the table below. Range 0–3 m for most sites, 0–4 m in Deinze/Nevele or on sand ridges, 0–2 m in tubes up to 2 m. Mount 20–30 cm below the lowest expected level. Error 0.2–0.5% of full scale (6–15 mm at 0–3 m).
 - **Node:** Heltec V3 (ESP32 + SX1262) with ESPHome, deep sleep, boost converter switched by a BC327/BC337 transistor stage (see [`wiring.md`](wiring.md)). The node sends raw voltages; calibration and quality flags live in the gateway. A packet counter tracks lost readings and resets.
-- **Radio:** raw LoRa point-to-point within range of our own gateway. Beyond range, in this order: raise the antenna (pole 1.5–2 m, gateway on a roof or silo), a higher spreading factor, LoRaWAN via TTN with an outdoor gateway at a farm with internet, and MeshCore only if a local repeater network emerges.
+- **Radio:** raw LoRa point-to-point within range of our own gateway. Beyond range, in this order: raise the antenna (pole 1.5–2 m, gateway on a roof or silo), a higher spreading factor, LoRaWAN via TTN with an outdoor gateway at a farm with internet, and MeshCore only if a local repeater network emerges. The antenna matters more than the protocol: the stock Heltec stubby loses up to about 10 dB, so use a tuned 2–3 dBi rod outside the box on the pole, and at the gateway a 5–6 dBi fibreglass omni as high as possible (attic or roof), with the Heltec right at the antenna and a lightning arrester. Legal limits: 25 mW ERP in 868.0–868.6 MHz (usually 1% duty cycle), 500 mW ERP at 10% duty cycle in 869.4–869.65 MHz (about 8 dB more link budget). On TTN, the fair-use limit of 30 s airtime per day allows hourly readings up to SF11.
 - **Interval:** hourly. Twice-yearly readings miss 15–54% of the yearly swing.
+
+**Sensor options per measuring point**
+
+All stations use the same Heltec V3 node and gateway; the designs are in the project repository and validate and compile, but none is field-tested yet.
+
+| Measuring point | Sensor | What it measures | Interval | Cost per node |
+| --- | --- | --- | --- | --- |
+| Well or piezometer ([`groundwater/`](../)) | TL-136 pressure transducer, read by the ESP32 ADC or, more accurately, a 16-bit ADS1115 | Water table depth | Hourly | €90–110 |
+| Same node | DS18B20 probe and an analog EC probe, EC compensated to 25 °C | Groundwater temperature and EC (recharge, fertiliser leaching) | Hourly | included |
+| Same node, optional | BME280 in the box | Air pressure, box temperature and humidity (desiccant check) | Hourly | €4–6 |
+| Every well | Manual dip meter | Control reading at installation and at least every quarter | Manual | €15–40 per group |
+| Brook or ditch, sensor in the water ([`brook/lite/`](../../brook/lite/)) | TL-136 0–2 m, water temperature, EC, BME280 | Water level on the staff gauge | 10 min | similar to a well node |
+| Brook or ditch, nothing in the water ([`brook/ultrasonic/`](../../brook/ultrasonic/)) | JSN-SR04T ultrasonic sensor looking down from a bridge, culvert or arm, plus BME280 to correct the speed of sound | Water level, air temperature, humidity, pressure | 10 min | €70–100 |
+| Brook research station ([`brook/full/`](../../brook/full/)) | TL-136 and ultrasonic, water temperature, EC, turbidity, solar power, separate dust node | Level and water quality | 10 min | higher |
+
+A brook or ditch station next to a pilot field shows the outlet level that drainage (q\_drain) depends on. The ultrasonic station needs no permit to enter the water, but its wide beam (about 75°) and 22 cm blind zone make placement critical: keep banks, plants and piers out of the cone and mount at least 30 cm above the highest flood.
 
 Still to check on hardware: board-revision quirks (Vext level, GPIO37 polarity), sleep current, whether the counter survives deep sleep, and loop settling time.
 
@@ -119,9 +135,9 @@ Still to check on hardware: board-revision quirks (Vext level, GPIO37 polarity),
 
 The readings travel from sensor to a daily traffic light per field in five steps.
 
-1. **Measure:** the node wakes hourly, reads the pressure and sends a raw voltage plus packet counter by LoRa.
-2. **Calibrate and check:** the gateway converts to water level, applies the per-sensor calibration and sets quality flags (out of range, sudden jump, missing packets).
-3. **Store:** level in m TAW and depth below surface per sensor, in a time-series database.
+1. **Measure:** the node wakes hourly, reads the pressure (or ultrasonic distance), water temperature and EC, and sends raw values plus a packet counter by LoRa.
+2. **Calibrate and check:** the gateway converts to water level, applies the per-sensor calibration and sets quality flags (out of range, sudden jump, missing packets). In the field: a manual dip reading at installation and at least every quarter (recalibrate if it differs by more than 3 cm), and EC calibration with a standard solution every 6 months. Suspect values are flagged, not deleted.
+3. **Store and share:** the gateway uploads to openSenseMap. Under the proposed network convention (v3, 10 December 2026) each station uses the group tag citizen-brook-groundwater, sends the raw distance (depth from the casing top, or sensor to water surface) and keeps its metadata in the box description: vertical datum, ground level from DHMV II or a survey, casing stick-up and screen depth. A project map converts centrally to m below surface and m TAW, so a metadata correction also fixes old data, and shows only checked stations on a whitelist.
 4. **Compute daily:** a simple water balance per field with forecast rain and ET0 from an open weather service, crop root depth for that date (Annex A), soil zk, specific yield and available water (Annex B) and crop coefficient Kc (Annex G). Output: contact depth, current depth, fall rate and days to loss of contact.
 5. **Show:** a traffic light per field, plus a ranking of fields during pumping bans.
 
@@ -148,7 +164,7 @@ The pilot runs one full growing season on 3–5 fields chosen to cover the regio
 **Phases**
 
 1. **Winter 2026–27 – prepare:** find partner farmers, measure tube depths, take soil auger samples per field (texture, plough pan, rooting barrier), request INBO probe series, build and bench-test nodes.
-2. **Early spring 2027 – install:** place sensors, survey tube tops in m TAW, check radio link margins (SNR/RSSI) at the farthest site.
+2. **Early spring 2027 – install:** place sensors, survey tube tops in m TAW and enter the station metadata, check radio link margins (SNR/RSSI) at the farthest site.
 3. **Season 2027 – run:** daily traffic light; farmers log every decision (drain setting, sowing, irrigation date and amount, fertiliser) next to the indicator.
 4. **Winter 2027–28 – evaluate and refine:** compare thresholds with what happened; adjust zk and root depths per field.
 
@@ -170,7 +186,7 @@ No suitable call is open on 26 November 2026; the best fits reopen in 2027.
 | --- | --- | --- | --- |
 | [LEADER Meetjesland-Leievallei](https://www.leaderoostvlaanderen.be/) | Up to 65% of costs; micro-projects up to €12,000 | Good: covers all four municipalities; cooperation required | 2026 rounds closed; 2027 calendar to request |
 | [#Regiokracht (King Baudouin Foundation)](https://kbs-frb.be/nl/regiokracht-verbind-mens-en-omgeving-1) | Doubles crowdfunding up to €6,000 | Good as seed money and to involve residents | 2026 round closed 12 Nov; ask if equipment is eligible |
-| Lokale Blue Deals (VLM, VMM) | Coordination and co-funding for area coalitions | Indirect: join a selected coalition as monitoring partner | Closed 3 Jul 2026; selection autumn 2026 |
+| Lokale Blue Deals (VLM, VMM) | Coordination and co-funding for area coalitions | Indirect: join a selected coalition as monitoring partner | Closed 3 Jul 2026; selection autumn 2026; possibly a second round in 2028 |
 | VLIF non-productive investments | Flat rate per ha for converting to controlled drainage | Farmers only; covers drains, not sensors | Ongoing |
 | Provincial rural initiatives | Per regulation | Not eligible: excludes LEADER areas | – |
 
@@ -199,6 +215,9 @@ The biggest risk is treating rough reference figures as field truth; the pilot e
 | Few farmers log decisions | No evaluation possible | Keep the log to one line per action; co-design with farmers |
 | Effects of drainage are local | Wrong conclusions from one sensor | Measure on and beside controlled-drainage fields |
 | Legal limits on pumping and drainage | Advice not actionable | Rules for pumping bans built into the ranking |
+| Ultrasonic beam hits banks, plants or piers | Distance too short, brook level too high | Clear cone below the sensor, short rain hood, check against the staff gauge |
+| Wrong station metadata (ground level, casing stick-up) | Depth and m TAW off; openSenseMap's automatic elevation is off by about 1 m | Ground level from DHMV II or a survey; metadata checked before a station joins the whitelist; raw distances stored so corrections apply to old data |
+| Anyone can use the group tag | Unchecked stations on the map | Project map shows only whitelisted stations; an organisation to manage the whitelist is still to find |
 
 ## Annex A – Rooting depth and contact depth per crop
 
