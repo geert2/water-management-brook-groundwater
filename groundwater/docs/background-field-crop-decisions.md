@@ -219,6 +219,26 @@ The biggest risk is treating rough reference figures as field truth; the pilot e
 | Wrong station metadata (ground level, casing stick-up) | Depth and m TAW off; openSenseMap's automatic elevation is off by about 1 m | Ground level from DHMV II or a survey; metadata checked before a station joins the whitelist; raw distances stored so corrections apply to old data |
 | Anyone can use the group tag | Unchecked stations on the map | Project map shows only whitelisted stations; an organisation to manage the whitelist is still to find |
 
+## 9. Future extensions
+
+Two extensions would make the water balance more accurate; they are kept as options, not part of the first pilot.
+
+- **Rain gauge (1–2 per pilot zone):** tipping bucket with a reed switch, one pulse per 0.2 mm. The pulse wakes the node from deep sleep on an interrupt pin (debounce about 50 ms); the node adds the tip count to its hourly packet. Budget models cost about €20–40, a Davis 6466M about €165 (±4% up to 100 mm/h). Mount on a post with the rim level, at least 2–4 times the height of nearby trees or buildings away from them, and clean the funnel monthly.
+- **Measured instead of only forecast rain and ET0:** the daily water balance would use measured rain (radar adjusted with VMM and KMI gauges, or the field's own gauge) and measured ET0 (VMM Penman-Monteith via waterinfo.be), plus forecast rain and ET0 (KMI INCA-BE for the next hours, a weather model for the next 7 days).
+
+**Weather data sources, real time and background**
+
+| Source | What | Resolution | Access | Use in the model |
+| --- | --- | --- | --- | --- |
+| Weather radar (Jabbeke, Zaventem, Helchteren, Wideumont) | Rain field | Scan every 5 min; quantitative within 100 km | KMI open data platform, partly free; rest on request | Rain per field, catches local showers |
+| VMM gauges via waterinfo.be | Rain, Penman-Monteith evaporation | Mostly 15 min | Free API; token for bulk via hydrometrie@waterinfo.be; R wateRinfo, Python pywaterinfo | Measured rain and ET0; radar correction |
+| KMI automatic and manual stations | Rain, temperature, wind, radiation | 10 min to daily; about 200 manual stations | KMI open data platform | Rain check, normals 1991–2020 for background |
+| Own tipping-bucket gauge | Rain on the field | Per 0.2 mm tip, sent hourly | Our own nodes | Ground truth for radar on pilot fields |
+| KMI INCA-BE nowcast and weather models | Forecast rain and ET0 | Hours (nowcast) to 7 days | KMI open data platform; open weather APIs | Days to loss of contact |
+| Satellite rain (GPM IMERG) | Rain estimate | 0.1° (about 11 km), 30 min | Free (NASA) | Not used: large bias over the Netherlands vs radar |
+
+Sources for these options: [KMI – automatic weather stations and radar coverage](https://www.meteo.be/nl/over-het-kmi/waarnemingsnetwerk/automatische-weerstations), [KMI – radar network](https://www.meteo.be/nl/over-het-kmi/waarnemingsnetwerk/radarnetwerk), [KMI – data and open data platform](https://www.meteo.be/nl/diensten/data), [wateRinfo – R client for waterinfo.be](https://www.github.com/ropensci/wateRinfo), [TU Delft – five-year evaluation of IMERG over the Netherlands](https://repository.tudelft.nl/record/uuid:1ef7d3c5-070a-4158-a848-d452621e6fd0), [Davis 6466M rain collector (specifications, price)](https://alphaomega-electronics.com/en/sensors-probes/1315-6466m-davis-rain-gauge-with-aerocone-support-for-mast-mounting.html).
+
 ## Annex A – Rooting depth and contact depth per crop
 
 Shallow crops on sand lose contact once the water table drops below about 1 m; deep-rooters on sandy loam keep it down to 2.5 m.
