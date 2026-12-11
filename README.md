@@ -11,6 +11,8 @@ Open-source, low-cost monitoring stations built by volunteers: **Heltec WiFi LoR
 
 Start with the README in the project folder: each one has its own BOM, wiring notes, field guide, ESPHome configs and Home Assistant dashboard. What `groundwater/`, `brook/lite/` and `brook/ultrasonic/` have in common (Heltec V3 board and radio setup, gateway base, openSenseMap upload, sensor inputs, formulas, and the docs on the board, cable splicing, EC calibration and references) lives once in [`shared/`](shared/).
 
+For the agronomic background of the groundwater network (what the readings are used for, decision rules per season, pilot plan and reference tables), see [`groundwater/docs/background-field-crop-decisions.md`](groundwater/docs/background-field-crop-decisions.md).
+
 ## Which one do I build?
 * **A well or piezometer** under farmland → `groundwater/`.
 * **A brook, first station** → `brook/lite/`: the same simple hardware as the groundwater node, with a 0-2 m level sensor and a 10-minute cycle.
