@@ -6,6 +6,8 @@ Built around the **Heltec WiFi LoRa 32 V3 (ESP32-S3 + SX1262)**, battery-powered
 
 > **Status:** the ESPHome configs pass `esphome config` validation (ESPHome 2026.10) and the CI workflow in the repository root re-checks this, and compiles the firmware, on every push. They have **not yet been tested on hardware**. Please bench-test one node (see the Field Deployment Guide) and report what you find. See [`docs/CHANGES.md`](docs/CHANGES.md) for what changed after the technical review.
 
+> **Why measure this?** [`docs/background-field-crop-decisions.md`](docs/background-field-crop-decisions.md) explains what the readings are for: a daily "days until the crop loses contact with the groundwater" indicator per field, the decision rules built on it, sensor placement, the pilot plan, and reference tables (rooting depth, capillary rise, soil water storage, crop water use, regional DOV data).
+
 ---
 
 ## Key Features
@@ -29,6 +31,7 @@ groundwater/
 ├── LICENSE                             # MIT License
 ├── .gitignore                          # Excludes local secrets.yaml and build caches
 ├── docs/
+│   ├── background-field-crop-decisions.md  # Why: groundwater indicator, decision rules, pilot plan, reference tables
 │   ├── field-deployment-guide.md       # Waterproofing, calibration, install, troubleshooting
 │   ├── wiring.md                       # Depth-channel schematic, protection, pinout
 │   ├── img/                            # Wiring and installation diagrams (SVG)
