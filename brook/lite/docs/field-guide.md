@@ -110,7 +110,7 @@ The DS18B20 (±0.5 °C) and the BME280 (±1 °C, ±3 % RH, ±1 hPa [R24]) need n
 | **No data from a node** | Out of range, loose antenna, key mismatch, or flat battery. | Check the antenna, move the gateway closer to a window, verify `lora_encryption_key` is identical everywhere, check the battery. |
 | **Gateway shows *Node Online = off*** | No packet for 35 min. | Same as above; also look for a battery below 3.4 V (the node then sends only its voltage every 2 h). |
 | **Battery reads 0 V or nonsense** | `GPIO37` polarity (depends on the board revision: V3/V3.1 LOW, V3.2 HIGH) or wrong divider factor. | Set `vbat_ctrl_active_low` for your revision (see `docs/wiring.md`, "Board revision check"); adjust `vbat_scale` against a multimeter. |
-| **Data in Home Assistant but not on openSenseMap** | Wrong box ID, sensor ID or token. | Check the gateway log for *openSenseMap upload failed* and the HTTP status. The token is sent as-is in the `Authorization` header. |
+| **Data on the gateway but not on openSenseMap** | Box ID or token wrong or empty, or a sensor title on openSenseMap differs from the convention. | Check the gateway log (web page) for *box ID or access token not set*, *has no sensor titled …* or *openSenseMap upload failed* and the HTTP status. The token is sent as-is in the `Authorization` header. |
 
 ---
 

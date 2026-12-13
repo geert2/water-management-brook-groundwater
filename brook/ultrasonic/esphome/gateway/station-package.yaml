@@ -1,6 +1,7 @@
 # Everything the gateway needs for ONE ultrasonic brook station. Instantiated from
 # brook-ultrasonic-gateway.yaml with these variables: st, st_label, node_name, sensor_height,
-# near_m, box_id, token, level_id, air_temp_id, air_hum_id, pressure_id.
+# near_m, box_id, token. box_id and token are only the initial values: change them on the
+# gateway's web page.
 # remote_id / broadcast_id behaviour: ESPHome packet_transport [R2].
 # The remote_id values (d, n, s, at, ah, ap, v) must match `broadcast_id` in common-ultrasonic-node.yaml.
 
@@ -11,6 +12,32 @@ globals:
   - id: ${st}_seen
     type: bool
     initial_value: 'false'
+
+text:
+  # openSenseMap box and access token: set them on the gateway's web page (or in secrets.yaml
+  # before the first flash). Survive reboots. The sensor IDs are looked up automatically.
+  - platform: template
+    id: ${st}_osem_box_id
+    name: "${st_label} openSenseMap Box ID"
+    entity_category: config
+    icon: mdi:map-marker-radius
+    optimistic: true
+    restore_value: true
+    initial_value: "${box_id}"
+    min_length: 0
+    max_length: 32
+    mode: text
+  - platform: template
+    id: ${st}_osem_token
+    name: "${st_label} openSenseMap Access Token"
+    entity_category: config
+    icon: mdi:key
+    optimistic: true
+    restore_value: true
+    initial_value: "${token}"
+    min_length: 0
+    max_length: 80
+    mode: password
 
 number:
   # Height of the SENSOR FACE (the round transducer) above the ZERO of the staff gauge.
@@ -135,15 +162,20 @@ sensor:
         - delay: 1s
         - script.execute:
             id: upload_to_opensensemap      # shared/esphome/gateway/opensensemap.yaml
-            box_id: "${box_id}"
-            token: "${token}"
-            sensor_ids: !lambda |-
-              return std::vector<std::string>{"${level_id}", "${air_temp_id}", "${air_hum_id}", "${pressure_id}"};
+            box_id: !lambda 'return id(${st}_osem_box_id).state;'
+            token: !lambda 'return id(${st}_osem_token).state;'
+            # Sensor titles of the project convention (citizen-brook-groundwater). The RAW distance
+            # is uploaded; the level in m TAW is calculated on the project map from the box
+            # description, so the gateway holds no site data that openSenseMap needs.
+            titles: !lambda |-
+              return std::vector<std::string>{"distance_sensor_to_water", "air_temperature",
+                                              "air_humidity", "air_pressure", "battery_voltage"};
             values: !lambda |-
-              // No valid echo -> no level upload (NaN values are skipped by the upload script)
-              return std::vector<float>{id(${st}_level).state, id(${st}_air_temp).state,
-                                        id(${st}_air_humidity).state, id(${st}_air_pressure).state};
-            decimals: !lambda 'return std::vector<int>{3, 1, 0, 1};'
+              // No valid echo -> no distance upload (NaN values are skipped by the upload script)
+              return std::vector<float>{id(${st}_distance_m).state, id(${st}_air_temp).state,
+                                        id(${st}_air_humidity).state, id(${st}_air_pressure).state,
+                                        id(${st}_battery_v).state};
+            decimals: !lambda 'return std::vector<int>{3, 1, 0, 1, 2};'
 
 binary_sensor:
   # No usable echo in the last reading (fewer than us_min_ok valid pings): something in the

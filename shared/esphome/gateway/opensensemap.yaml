@@ -1,14 +1,20 @@
 # openSenseMap upload for a gateway: one HTTP POST per received packet [R26][R27][R28].
 #
+# Sensors are addressed by their TITLE on openSenseMap (the names of the project convention,
+# e.g. "water_above_sensor"), not by their sensor ID. The gateway looks the IDs up itself
+# (GET /boxes/<box>/sensors) the first time, so a participant only enters the box ID and the
+# access token, on the gateway's web page or in secrets.yaml.
+#
 # Call it from a station package with three lists of the same length:
 #   - script.execute:
 #       id: upload_to_opensensemap
-#       box_id: "..."
-#       token: "..."
-#       sensor_ids: !lambda 'return std::vector<std::string>{"id-depth", "id-temp"};'
-#       values:     !lambda 'return std::vector<float>{id(depth).state, id(temp).state};'
-#       decimals:   !lambda 'return std::vector<int>{3, 2};'
-# A NaN value is skipped (a NaN would make the whole JSON invalid).
+#       box_id: !lambda 'return id(s1_osem_box_id).state;'
+#       token: !lambda 'return id(s1_osem_token).state;'
+#       titles:   !lambda 'return std::vector<std::string>{"water_above_sensor", "water_temperature"};'
+#       values:   !lambda 'return std::vector<float>{id(col).state, id(temp).state};'
+#       decimals: !lambda 'return std::vector<int>{3, 2};'
+# A NaN value is skipped (a NaN would make the whole JSON invalid). A title that is not on the
+# box is skipped too, with a warning in the log; the lookup is retried at most once an hour.
 #
 # Set `gateway_useragent` in the project's substitutions, e.g. "esphome/groundwater-gateway".
 http_request:
@@ -16,17 +22,92 @@ http_request:
   timeout: 10s
   watchdog_timeout: 20s
 
+globals:
+  # "<box_id>/<title>" -> openSenseMap sensor ID, filled by osem_lookup
+  - id: osem_sensor_ids
+    type: std::map<std::string, std::string>
+  # box_id -> millis() of the last lookup, so a missing sensor does not cause a lookup per packet
+  - id: osem_lookup_ms
+    type: std::map<std::string, uint32_t>
+  # box the running lookup is for (read in on_response)
+  - id: osem_lookup_box
+    type: std::string
+
 script:
+  - id: osem_lookup
+    mode: queued
+    max_runs: 4
+    parameters:
+      box_id: string
+    then:
+      - lambda: |-
+          id(osem_lookup_box) = box_id;
+          id(osem_lookup_ms)[box_id] = millis();
+      - http_request.get:
+          url: !lambda 'return "https://api.opensensemap.org/boxes/" + box_id + "/sensors";'
+          capture_response: true
+          max_response_buffer_size: 8192
+          on_response:
+            then:
+              - lambda: |-
+                  const std::string &box = id(osem_lookup_box);
+                  if (response->status_code != 200) {
+                    ESP_LOGW("osem", "Sensor lookup for box %s failed, HTTP %d (wrong box ID?)",
+                             box.c_str(), response->status_code);
+                    return;
+                  }
+                  int found = 0;
+                  bool ok = json::parse_json(body, [&](JsonObject root) -> bool {
+                    JsonArray sensors = root["sensors"];
+                    for (JsonObject s : sensors) {
+                      const char *title = s["title"];
+                      const char *sid = s["_id"];
+                      if (title == nullptr || sid == nullptr) continue;
+                      id(osem_sensor_ids)[box + "/" + title] = sid;
+                      found++;
+                    }
+                    return true;
+                  });
+                  if (!ok) ESP_LOGW("osem", "Sensor lookup for box %s: response not readable", box.c_str());
+                  else ESP_LOGI("osem", "Box %s: %d sensors found", box.c_str(), found);
+          on_error:
+            then:
+              - lambda: 'ESP_LOGW("osem", "Sensor lookup failed (network error)");'
+
   - id: upload_to_opensensemap
     mode: queued
     max_runs: 5
     parameters:
       box_id: string
       token: string
-      sensor_ids: string[]
+      titles: string[]
       values: float[]
       decimals: int[]
     then:
+      - if:
+          condition:
+            lambda: 'return box_id.empty() || token.empty();'
+          then:
+            - logger.log:
+                level: WARN
+                tag: osem
+                format: "openSenseMap box ID or access token not set: enter them on the gateway's web page"
+            - script.stop: upload_to_opensensemap
+      # Look the sensor IDs up when a title is not known yet (at most once an hour per box).
+      - if:
+          condition:
+            lambda: |-
+              bool missing = false;
+              for (auto &t : titles)
+                if (id(osem_sensor_ids).count(box_id + "/" + t) == 0) missing = true;
+              if (!missing) return false;
+              auto it = id(osem_lookup_ms).find(box_id);
+              return it == id(osem_lookup_ms).end() || (uint32_t) (millis() - it->second) > 3600000UL;
+          then:
+            - script.execute:
+                id: osem_lookup
+                box_id: !lambda 'return box_id;'
+            - script.wait: osem_lookup
       - http_request.post:
           url: !lambda 'return "https://api.opensensemap.org/boxes/" + box_id + "/data";'
           request_headers:   # not `headers` [R6]
@@ -35,12 +116,18 @@ script:
             Authorization: !lambda 'return token.c_str();'   # header lambdas must return const char*
           body: !lambda |-
             std::string p = "[";
-            size_t n = std::min(sensor_ids.size(), std::min(values.size(), decimals.size()));
+            size_t n = std::min(titles.size(), std::min(values.size(), decimals.size()));
             for (size_t i = 0; i < n; i++) {
               if (std::isnan(values[i])) continue;
+              auto it = id(osem_sensor_ids).find(box_id + "/" + titles[i]);
+              if (it == id(osem_sensor_ids).end()) {
+                ESP_LOGW("osem", "Box %s has no sensor titled \"%s\": value not uploaded",
+                         box_id.c_str(), titles[i].c_str());
+                continue;
+              }
               char buf[96];
               snprintf(buf, sizeof(buf), R"({"sensor":"%s","value":%.*f})",
-                       sensor_ids[i].c_str(), decimals[i], values[i]);
+                       it->second.c_str(), decimals[i], values[i]);
               if (p.size() > 1) p += ",";
               p += buf;
             }

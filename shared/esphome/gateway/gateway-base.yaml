@@ -1,5 +1,11 @@
-# Common part of every indoor gateway (Heltec V3 on USB power): Wi-Fi, Home Assistant API,
-# OTA and the LoRa radio. The project file adds: esphome name, packet_transport providers,
+# Common part of every indoor gateway (Heltec V3 on USB power): Wi-Fi, web page, optional
+# Home Assistant API, OTA and the LoRa radio.
+#
+# The gateway works WITHOUT Home Assistant: it uploads to openSenseMap itself, and every
+# setting (openSenseMap box ID and token, calibration) can be changed on its own web page
+# (http://<gateway-name>.local, user "admin", password = ap_password).
+# Wi-Fi: if the gateway cannot join the network in secrets.yaml, it opens its own hotspot
+# (gateway_ap_ssid); connect a phone to it and pick the Wi-Fi network there. The project file adds: esphome name, packet_transport providers,
 # its per-station packages, and the openSenseMap package (opensensemap.yaml).
 #
 # Set in the project's `substitutions:`
@@ -18,6 +24,9 @@ logger:
 api:
   encryption:
     key: !secret api_encryption_key
+  # Home Assistant is optional. By default ESPHome reboots after 15 min without an API client;
+  # 0s turns that off, so a gateway without Home Assistant keeps running.
+  reboot_timeout: 0s
 
 ota:
   - platform: esphome
@@ -31,6 +40,15 @@ wifi:
     password: !secret ap_password
 
 captive_portal:
+
+# Settings page on the local network: openSenseMap box ID and token, calibration, status.
+web_server:
+  port: 80
+  version: 3
+  auth:
+    type: digest     # not basic: the password is not sent in readable form
+    username: admin
+    password: !secret ap_password
 
 sensor:
   - platform: wifi_signal

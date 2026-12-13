@@ -25,7 +25,7 @@ Complete these steps indoors before heading out to the field well.
 - [ ] **First packet:** the gateway log (or Home Assistant) shows readings for the node within a couple of minutes. If nothing arrives, check that both devices use the same `lora_encryption_key`.
 - [ ] **Battery reading:** compare *Battery Voltage* with a multimeter; adjust `vbat_scale` if it is off by more than about 2 %.
 - [ ] **BME280 (if fitted):** *Air Pressure* about 950-1050 hPa, *Enclosure Humidity* and *Enclosure Temperature* plausible.
-- [ ] **Dry depth test:** with the TL-136 hanging in air, *Water Column Height* should read **0.00 m (±0.02 m)**. If it is offset, set `wN_zero_offset_m` in the gateway file to the negative of the reading (see section 3.1).
+- [ ] **Dry depth test:** with the TL-136 hanging in air, *Water Column Height* should read **0.00 m (±0.02 m)**. If it is offset, set *Depth Zero Offset* on the gateway's web page to the negative of the reading (see section 3.1).
 - [ ] **Silica gel + breather vent:** fit the membrane vent plug on the enclosure and a fresh 10-20 g silica gel pack inside.
 
 ---
@@ -33,16 +33,16 @@ Complete these steps indoors before heading out to the field well.
 ## 3. Calibration
 
 ### 3.1 Depth channel: zero and span
-The node sends raw voltages; the calibration constants live in the **gateway** file `esphome/gateway/water-well-gateway.yaml` (`wN_zero_offset_m`, `wN_span_scale`, `wN_shunt_ohm`, `wN_ec_gain`, `wN_ec_offset`). Edit them and re-flash the gateway over Wi-Fi: the node in the field is never touched. Set `wN_depth_calibrated` / `wN_ec_calibrated` to `"1"` when the values are really yours (this clears QC flags 32 and 16).
+The node sends raw voltages; the calibration constants live in the **gateway**. Set them on the gateway's **web page** (or in Home Assistant): *Shunt Resistance*, *Depth Zero Offset*, *Depth Span Scale*, *EC Gain*, *EC Offset*. They are stored in the gateway, take effect at the next packet and survive re-flashing; the node in the field is never touched. Switch on *Depth Calibrated* / *EC Calibrated* when the values are really yours (this clears QC flags 32 and 16). The `wN_*` values in `esphome/gateway/water-well-gateway.yaml` are only the initial values for the first start.
 
-1. **Zero (in air):** read *Water Column Height* with the probe dry. Set `wN_zero_offset_m` to the negative of that reading (reading 0.014 m → `w1_zero_offset_m: "-0.014"`).
-2. **Span (in water, optional but recommended):** hang the probe in a tall container (a pipe or a deep bucket) at two known water heights above the sensor, e.g. 0.50 m and 1.50 m measured with a ruler. Note the two readings (with the new zero). Then `span_scale = (1.50 - 0.50) / (reading2 - reading1)`. Typical values are within 0.99-1.01.
+1. **Zero (in air):** read *Water Column Height* with the probe dry. Set *Depth Zero Offset* to the negative of that reading (reading 0.014 m → -0.014).
+2. **Span (in water, optional but recommended):** hang the probe in a tall container (a pipe or a deep bucket) at two known water heights above the sensor, e.g. 0.50 m and 1.50 m measured with a ruler. Note the two readings (with the new zero). Then *Depth Span Scale* = (1.50 - 0.50) / (reading2 - reading1). Typical values are within 0.99-1.01.
 *(With the optional ADS1115 the procedure is identical; only the wiring and the `tl136-adc-ads1115.yaml` include differ, see `docs/wiring.md`.)*
 
 3. **Field check:** after installation, compare *Water Table Depth Below Ground* with a manual dip-meter reading. Repeat at least once per season. A persistent difference means a wrong *Sensor Depth Below Ground* (Home Assistant number entity) or an offset.
 
 ### 3.2 EC sensor: two-point calibration
-Follow **[shared/docs/ec-calibration.md](../../shared/docs/ec-calibration.md)** (84 and 1413 µS/cm standards). In this project the result goes into the **gateway** file: `wN_ec_gain`, `wN_ec_offset`, then `wN_ec_calibrated: "1"`, and re-flash the gateway over Wi-Fi. The raw voltage stays visible as *EC Raw Voltage*, so earlier history can be recalculated.
+Follow **[shared/docs/ec-calibration.md](../../shared/docs/ec-calibration.md)** (84 and 1413 µS/cm standards). In this project the result goes into the **gateway**: *EC Gain* and *EC Offset* on its web page, then switch on *EC Calibrated*. The raw voltage stays visible as *EC Raw Voltage*, so earlier history can be recalculated.
 
 ---
 
@@ -92,7 +92,7 @@ Follow **[shared/docs/ec-calibration.md](../../shared/docs/ec-calibration.md)** 
 | **No data from a node** | Out of range, loose antenna, key mismatch, or flat battery. | Check the antenna, move the gateway closer to a window, verify `lora_encryption_key` is identical everywhere, check the battery. |
 | **Gateway shows *Node Online = off*** | No packet for 2.5 h. | Same as above; also look for a battery below 3.4 V (the node then sends only its voltage every 6 h). |
 | **Battery reads 0 V or nonsense** | `GPIO37` polarity (depends on the board revision: V3/V3.1 LOW, V3.2 HIGH) or wrong divider factor. | Set `vbat_ctrl_active_low` for your revision (see `docs/wiring.md`, "Board revision check"); adjust `vbat_scale` against a multimeter. |
-| **Data in Home Assistant but not on openSenseMap** | Wrong box ID, sensor ID or token. | Check the gateway log for *openSenseMap upload failed* and the HTTP status. The token is sent as-is in the `Authorization` header. |
+| **Data on the gateway but not on openSenseMap** | Box ID or token wrong or empty, or a sensor title on openSenseMap differs from the convention. | Check the gateway log (web page) for *box ID or access token not set*, *has no sensor titled …* or *openSenseMap upload failed* and the HTTP status. The token is sent as-is in the `Authorization` header. |
 
 ---
 

@@ -1,12 +1,18 @@
 # Everything the gateway needs for ONE well. Instantiated from water-well-gateway.yaml
 # with these variables: well, well_label, node_name, depth_offset, box_id, token,
-# depth_id, ec_id, temp_id, and the calibration values shunt_ohm, zero_offset_m, span_scale,
+# and the initial calibration values shunt_ohm, zero_offset_m, span_scale,
 # ec_gain, ec_offset, depth_calibrated, ec_calibrated.
 # remote_id / broadcast_id behaviour: ESPHome packet_transport [R2] (`internal: false` verified by `esphome config` [R9]).
 # The remote_id values (vd, ve, t, v, bt, bp, bh, n) must match `broadcast_id` in common-well-node.yaml.
 #
-# The node sends RAW values (shunt volts, EC module volts). Calibration happens HERE, so a new
-# calibration is a gateway re-flash over Wi-Fi, not a USB visit to the well. (Idea from the Meetbeek set.)
+# The node sends RAW values (shunt volts, EC module volts). Calibration happens HERE, on the
+# gateway's web page (or in Home Assistant), not with a USB visit to the well. (Idea from the Meetbeek set.)
+# The values from water-well-gateway.yaml are only the INITIAL values: once changed on the web
+# page they are stored in the gateway and a re-flash does not overwrite them.
+#
+# openSenseMap gets the water column above the sensor (calibrated, but without any site data);
+# the depth below ground and the level in m TAW are calculated on the project map from the box
+# description. The depth below ground here is for Home Assistant / the web page only.
 
 globals:
   - id: ${well}_last_rx_ms
@@ -25,6 +31,47 @@ globals:
     type: int
     initial_value: '0'
 
+text:
+  # openSenseMap box and access token: set them on the gateway's web page (or in secrets.yaml
+  # before the first flash). Survive reboots. The sensor IDs are looked up automatically.
+  - platform: template
+    id: ${well}_osem_box_id
+    name: "${well_label} openSenseMap Box ID"
+    entity_category: config
+    icon: mdi:map-marker-radius
+    optimistic: true
+    restore_value: true
+    initial_value: "${box_id}"
+    min_length: 0
+    max_length: 32
+    mode: text
+  - platform: template
+    id: ${well}_osem_token
+    name: "${well_label} openSenseMap Access Token"
+    entity_category: config
+    icon: mdi:key
+    optimistic: true
+    restore_value: true
+    initial_value: "${token}"
+    min_length: 0
+    max_length: 80
+    mode: password
+
+switch:
+  # Set ON when the calibration below is really yours (clears QC flags 16 / 32).
+  - platform: template
+    id: ${well}_depth_cal_done
+    name: "${well_label} Depth Calibrated"
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+  - platform: template
+    id: ${well}_ec_cal_done
+    name: "${well_label} EC Calibrated"
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+
 number:
   # Sensor depth below ground. Adjustable from Home Assistant, survives reboots.
   - platform: template
@@ -39,6 +86,71 @@ number:
     min_value: 0.5
     max_value: 30
     step: 0.01
+    mode: box
+
+  # Calibration (docs/field-deployment-guide.md, sections 3 and 5)
+  - platform: template
+    id: ${well}_shunt
+    name: "${well_label} Shunt Resistance"
+    unit_of_measurement: "Ω"
+    icon: mdi:resistor
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_value: ${shunt_ohm}
+    min_value: 50
+    max_value: 150
+    step: 0.01
+    mode: box
+  - platform: template
+    id: ${well}_zero_offset
+    name: "${well_label} Depth Zero Offset"
+    unit_of_measurement: "m"
+    icon: mdi:tune-vertical
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_value: ${zero_offset_m}
+    min_value: -1
+    max_value: 1
+    step: 0.001
+    mode: box
+  - platform: template
+    id: ${well}_span
+    name: "${well_label} Depth Span Scale"
+    icon: mdi:tune-vertical
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_value: ${span_scale}
+    min_value: 0.5
+    max_value: 1.5
+    step: 0.0001
+    mode: box
+  - platform: template
+    id: ${well}_ec_gain
+    name: "${well_label} EC Gain"
+    icon: mdi:tune
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_value: ${ec_gain}
+    min_value: 0.1
+    max_value: 10
+    step: 0.001
+    mode: box
+  - platform: template
+    id: ${well}_ec_offset
+    name: "${well_label} EC Offset"
+    unit_of_measurement: "µS/cm"
+    icon: mdi:tune
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_value: ${ec_offset}
+    min_value: -1000
+    max_value: 1000
+    step: 1
     mode: box
 
 sensor:
@@ -106,15 +218,19 @@ sensor:
         - component.update: ${well}_qc_flags
         - script.execute:
             id: upload_to_opensensemap      # shared/esphome/gateway/opensensemap.yaml
-            box_id: "${box_id}"
-            token: "${token}"
-            sensor_ids: !lambda 'return std::vector<std::string>{"${depth_id}", "${ec_id}", "${temp_id}"};'
+            box_id: !lambda 'return id(${well}_osem_box_id).state;'
+            token: !lambda 'return id(${well}_osem_token).state;'
+            # Sensor titles of the project convention (citizen-brook-groundwater).
+            titles: !lambda |-
+              return std::vector<std::string>{"water_above_sensor", "electrical_conductivity",
+                                              "water_temperature", "air_pressure", "battery_voltage"};
             values: !lambda |-
-              // When the water is below the probe the depth is unknown, so it is not uploaded.
+              // When the water is below the probe the column is unknown, so it is not uploaded.
               float col = id(${well}_water_column_m).state;
-              float depth = (isnan(col) || col < 0.03f) ? NAN : id(${well}_depth_bgl).state;
-              return std::vector<float>{depth, id(${well}_ec_us).state, id(${well}_temp_c).state};
-            decimals: !lambda 'return std::vector<int>{3, 0, 2};'
+              if (isnan(col) || col < 0.03f) col = NAN;
+              return std::vector<float>{col, id(${well}_ec_us).state, id(${well}_temp_c).state,
+                                        id(${well}_air_pressure).state, id(${well}_battery_v).state};
+            decimals: !lambda 'return std::vector<int>{3, 0, 2, 1, 2};'
 
   # ---- CALCULATED here (calibration constants come from water-well-gateway.yaml) ----
   # TL-136 loop current from the shunt voltage.
@@ -126,7 +242,7 @@ sensor:
     entity_category: diagnostic
     accuracy_decimals: 2
     update_interval: never
-    lambda: 'return tl136_loop_ma(id(${well}_v_depth).state, ${shunt_ohm});'   # shared/esphome/include/water_calc.h
+    lambda: 'return tl136_loop_ma(id(${well}_v_depth).state, id(${well}_shunt).state);'   # shared/esphome/include/water_calc.h
 
   # Water column above the sensor: TL-136 0-${tl136_range_m} m, 4-20 mA.
   - platform: template
@@ -138,7 +254,7 @@ sensor:
     update_interval: never
     lambda: |-
       // NAN outside 3.5-22 mA (broken wire, short, boost fault); see shared/esphome/include/water_calc.h
-      return tl136_column_m(id(${well}_loop_ma).state, ${tl136_range_m}, ${span_scale}, ${zero_offset_m});
+      return tl136_column_m(id(${well}_loop_ma).state, ${tl136_range_m}, id(${well}_span).state, id(${well}_zero_offset).state);
 
   # Electrical conductivity at 25 C: DFRobot cubic TDS curve [R19] + temperature compensation + your calibration.
   - platform: template
@@ -150,7 +266,7 @@ sensor:
     update_interval: never
     lambda: |-
       // Temperature compensation, DFRobot curve and calibration: shared/esphome/include/water_calc.h
-      float ec = sen0244_ec25(id(${well}_v_ec).state, id(${well}_temp_c).state, ${ec_gain}, ${ec_offset});
+      float ec = sen0244_ec25(id(${well}_v_ec).state, id(${well}_temp_c).state, id(${well}_ec_gain).state, id(${well}_ec_offset).state);
       // Outside the probe's rated range the value is not published or uploaded.
       return (isnan(ec) || ec < 0.0f || ec > ${ec_max_us}) ? NAN : ec;
 
@@ -186,8 +302,8 @@ sensor:
       if (isnan(t) || t < -2.0f || t > 35.0f) flags |= 4;
       float vb = id(${well}_battery_v).state;
       if (isnan(vb) || vb < ${low_battery_v}) flags |= 8;
-      if (${ec_calibrated} == 0) flags |= 16;
-      if (${depth_calibrated} == 0) flags |= 32;
+      if (${ec_calibrated} == 0 && !id(${well}_ec_cal_done).state) flags |= 16;
+      if (${depth_calibrated} == 0 && !id(${well}_depth_cal_done).state) flags |= 32;
       return flags;
 
   # Readings that never arrived (gaps in the packet counter) and node power losses (counter restarted).

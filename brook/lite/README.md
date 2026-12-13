@@ -11,7 +11,7 @@ The hardware and firmware follow the groundwater design in [`../../groundwater/`
 * **Level on the staff gauge** instead of depth below ground.
 * **Stilling pipe** on the bank instead of a piezometer.
 
-A battery-powered node at the brook sends its readings over raw LoRa (869.525 MHz) to a gateway at home that feeds **Home Assistant** and the public **openSenseMap** map.
+A battery-powered node at the brook sends its readings over raw LoRa (869.525 MHz) to a gateway at home that uploads to the public **openSenseMap** map by itself (**Home Assistant** is optional).
 
 > **Status:** the ESPHome configs validate and compile (ESPHome 2026.11); CI (in the repository root) re-checks both on every push. They have **not yet been tested on hardware**. Bench-test the node first (see the field guide).
 
@@ -32,7 +32,7 @@ A battery-powered node at the brook sends its readings over raw LoRa (869.525 MH
 What to expect: trustworthy **trends and events** (a storm raising the level and diluting the EC, a warm spell), not laboratory accuracy. The level is good to about 1-3 cm after checking against the staff gauge; EC is ±10 % of full scale [R19].
 
 ## Key features
-* **Level against the staff gauge:** the gateway adds an editable *Sensor Height Above Gauge Zero* to the measured water above the sensor. If the probe moves, you change one number in Home Assistant; no reflashing.
+* **Level against the staff gauge:** the gateway adds an editable *Sensor Height Above Gauge Zero* to the measured water above the sensor. If the probe moves, you change one number on the gateway's web page or in Home Assistant; no reflashing. (This level is for local display; openSenseMap gets the raw water column.)
 * **Flood and low-water flags:** *Level Above Sensor Range* (beyond 2 m) and *Sensor Dry*.
 * **Battery life:** sensors are only powered while measuring, and the 18 V loop only for about 1 s per cycle. Expect roughly **9-15 months** (estimate) on 2 × 18650 in parallel at a 10-minute cycle; **measure it** (field guide, section 6). The solar kit of the full station (`../full/`) can be added for year-round operation.
 * **Low-battery behaviour:** below 3.4 V the node only reports its battery voltage and sleeps 2 h.
@@ -93,18 +93,21 @@ Shared with `groundwater/` and kept in [`../../shared/`](../../shared/): the Hel
 *`GPIO1` reads the battery. The divider is enabled by `GPIO37`: **LOW on V3/V3.1, HIGH on V3.2** (`vbat_ctrl_active_low`, see `docs/wiring.md`). `GPIO35` is the status LED.*
 
 ### 2. Register the station on openSenseMap
-1. Create a free account at **openSenseMap.org** and click **New senseBox**.
-2. Place the marker at the brook and add six custom sensors:
-   * **Water Level** (unit `m`)
-   * **Water Temperature** (unit `°C`)
-   * **Electrical Conductivity** (unit `µS/cm`)
-   * **Air Temperature** (unit `°C`)
-   * **Air Humidity** (unit `%`)
-   * **Air Pressure** (unit `hPa`)
-3. Copy the **senseBox ID**, the **access token** and the six **sensor IDs**.
+1. Create a free account at **openSenseMap.org** and click **New senseBox** (manual setup).
+2. Place the marker, set the grouptag `citizen-brook-groundwater` and add these custom sensors, **with exactly these titles**:
+   * `water_above_sensor` (unit `m`)
+   * `water_temperature` (unit `°C`)
+   * `electrical_conductivity` (unit `µS/cm`)
+   * `air_temperature` (unit `°C`)
+   * `air_humidity` (unit `%`)
+   * `air_pressure` (unit `hPa`)
+   * `battery_voltage` (unit `V`, optional)
+3. Copy the **senseBox ID** and the **access token**. You do not need the sensor IDs: the gateway looks them up by title.
+
+The gateway uploads the **raw** measurement; the level in m TAW is calculated on the project map from the metadata in the box description. See **[gateway setup](../../shared/docs/gateway-setup.md)**.
 
 ### 3. Configure & flash
-1. Copy `esphome/secrets.yaml.example` to `esphome/secrets.yaml` and fill it in.
+1. Copy `esphome/secrets.yaml.example` to `esphome/secrets.yaml` and fill it in. Wi-Fi, openSenseMap box ID and token may stay empty: you can set them later on the gateway (hotspot and web page, see [gateway setup](../../shared/docs/gateway-setup.md)).
 2. Run `esphome/sync-secrets.sh` (ESPHome only reads `secrets.yaml` from the folder of the config it builds).
 3. **Gateway:** `esphome run esphome/gateway/brook-lite-gateway.yaml` on the indoor Heltec V3 via USB-C.
 4. **Node:** `esphome run esphome/nodes/brook-lite-node-1.yaml`. The node sleeps right after each reading: hold **BOOT** while pressing **RST** to re-flash over USB later.
@@ -114,7 +117,8 @@ Follow the **[field guide](docs/field-guide.md)**: zero and span the level chann
 
 ![Brook installation](docs/img/brook-installation.svg)
 
-### 5. Home Assistant
+### 5. Optional: Home Assistant
+Not needed: the gateway uploads to openSenseMap on its own, and its settings are on its web page ([gateway setup](../../shared/docs/gateway-setup.md)). If you run Home Assistant:
 1. Adopt `brook-lite-gateway` under **Settings > Devices & Services > ESPHome** (use the `api_encryption_key`).
 2. Paste `home-assistant/dashboard-card.yaml` into a manual card (check the entity IDs first).
 

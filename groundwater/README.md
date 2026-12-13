@@ -2,7 +2,7 @@
 
 An open-source, low-cost citizen science hardware and software stack for monitoring **water table depth**, **groundwater temperature**, and **electrical conductivity (EC / fertilizer leaching)** under agricultural land.
 
-Built around the **Heltec WiFi LoRa 32 V3 (ESP32-S3 + SX1262)**, battery-powered field nodes transmit hourly readings over raw LoRa (868 MHz) to a central gateway that feeds both **Home Assistant** and the public **openSenseMap** citizen science map.
+Built around the **Heltec WiFi LoRa 32 V3 (ESP32-S3 + SX1262)**, battery-powered field nodes transmit hourly readings over raw LoRa (868 MHz) to a central gateway that uploads to the public **openSenseMap** citizen science map by itself, and optionally feeds **Home Assistant**.
 
 > **Status:** the ESPHome configs pass `esphome config` validation (ESPHome 2026.10) and the CI workflow in the repository root re-checks this, and compiles the firmware, on every push. They have **not yet been tested on hardware**. Please bench-test one node (see the Field Deployment Guide) and report what you find. See [`docs/CHANGES.md`](docs/CHANGES.md) for what changed after the technical review.
 
@@ -82,17 +82,21 @@ More detail: [depth channel (ESP32 ADC)](docs/img/depth-frontend-esp.svg), [dept
 ---
 
 ### 2. Register Your Well on openSenseMap
-1. Create a free account at **openSenseMap.org** and click **New senseBox**.
-2. Place your well's marker on the map and add three custom sensors:
-   * **Water Table Depth** (Unit: `m`)
-   * **Electrical Conductivity** (Unit: `µS/cm`)
-   * **Groundwater Temperature** (Unit: `°C`)
-3. Copy the generated **senseBox ID**, **Access Token**, and the three **Sensor IDs**.
+1. Create a free account at **openSenseMap.org** and click **New senseBox** (manual setup).
+2. Place the marker, set the grouptag `citizen-brook-groundwater` and add these custom sensors, **with exactly these titles**:
+   * `water_above_sensor` (unit `m`)
+   * `electrical_conductivity` (unit `µS/cm`)
+   * `water_temperature` (unit `°C`)
+   * `air_pressure` (unit `hPa`, optional)
+   * `battery_voltage` (unit `V`, optional)
+3. Copy the **senseBox ID** and the **access token**. You do not need the sensor IDs: the gateway looks them up by title.
+
+The gateway uploads the **raw** measurement; the level in m TAW is calculated on the project map from the metadata in the box description. See **[gateway setup](../shared/docs/gateway-setup.md)**.
 
 ---
 
 ### 3. Configure & Flash ESPHome Firmware
-1. Copy `esphome/secrets.yaml.example` to `esphome/secrets.yaml` and fill it in (Wi-Fi, a shared LoRa passphrase, the Home Assistant API key, openSenseMap IDs, and the initial sensor depth of each well).
+1. Copy `esphome/secrets.yaml.example` to `esphome/secrets.yaml` and fill it in (a shared LoRa passphrase, the API/OTA key, and the initial sensor depth of each well). Wi-Fi, openSenseMap box ID and token may stay empty: you can set them later on the gateway (hotspot and web page, see [gateway setup](../shared/docs/gateway-setup.md)).
 2. Run `esphome/sync-secrets.sh` (or copy the file by hand into `esphome/nodes/` and `esphome/gateway/`). **ESPHome only reads `secrets.yaml` from the folder of the config it builds.**
 3. **Flash the gateway:** compile and upload `esphome/gateway/water-well-gateway.yaml` to your indoor Heltec V3 via USB-C.
 4. **Flash a field node:** compile and upload `esphome/nodes/water-well-node-1.yaml`. Because the node sleeps right after each reading, hold **BOOT** while pressing **RST** to re-flash over USB later. Nodes have no Wi-Fi, so firmware updates need USB.
@@ -101,7 +105,7 @@ More detail: [depth channel (ESP32 ADC)](docs/img/depth-frontend-esp.svg), [dept
 
 ### 4. Calibrate & Deploy in the Well
 Follow the **[Field Deployment & Calibration Guide](docs/field-deployment-guide.md)** to:
-* Zero and span-check the depth channel and compare it with a manual dip meter. The calibration constants live in the **gateway** file, so a recalibration never needs a visit to the well.
+* Zero and span-check the depth channel and compare it with a manual dip meter. The calibration constants live in the **gateway** and are set on its **web page** (or in Home Assistant), so a recalibration never needs a visit to the well or a re-flash.
 * Perform a **two-point** EC calibration (for example 84 and 1413 µS/cm).
 * Bundle the probes, hang them from a dedicated line, and measure the exact installation depth.
 * Fit the TL-136 vent tube to a **breathable enclosure vent** with silica gel desiccant.
@@ -109,6 +113,7 @@ Follow the **[Field Deployment & Calibration Guide](docs/field-deployment-guide.
 ---
 
 ### 5. Optional: Home Assistant Dashboard
+Not needed: the gateway uploads to openSenseMap on its own, and its settings are on its web page ([gateway setup](../shared/docs/gateway-setup.md)). If you run Home Assistant:
 1. Adopt the auto-discovered `water-well-gateway` device under **Settings > Devices & Services > ESPHome** (use the `api_encryption_key`).
 2. Paste `home-assistant/dashboard-card.yaml` into a manual dashboard card. Check the entity IDs first (see the comment at the top of that file).
 
