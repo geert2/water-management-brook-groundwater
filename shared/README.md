@@ -1,6 +1,6 @@
 # shared/: parts used by more than one station
 
-`groundwater/` and `brook/lite/` are built from the same hardware (Heltec WiFi LoRa 32 V3, TL-136 4-20 mA loop, DS18B20, DFRobot SEN0244 EC probe, BME280) and the same firmware pattern (ESPHome, raw LoRa with `packet_transport`, deep sleep, a gateway that feeds Home Assistant and openSenseMap). Everything they have in common lives here, so a fix reaches both.
+`groundwater/` and `brook/lite/` are built from the same hardware (Heltec WiFi LoRa 32 V3, TL-136 4-20 mA loop, DS18B20, DFRobot SEN0244 EC probe, BME280) and the same firmware pattern (ESPHome, raw LoRa with `packet_transport`, deep sleep, a gateway that uploads to openSenseMap and optionally feeds Home Assistant; see [`docs/gateway-setup.md`](docs/gateway-setup.md)). Everything they have in common lives here, so a fix reaches both.
 
 > **A change here affects every station that uses it.** CI validates and compiles all of them on every push, so check that it is green before merging.
 
@@ -14,8 +14,8 @@
 | `sensors/tl136-adc-esp.yaml` | TL-136 shunt voltage on `GPIO5`, ESP32 ADC (`depth_voltage`) | groundwater (default), brook lite |
 | `sensors/tl136-adc-ads1115.yaml` | the same via an ADS1115, differential A0-A1 | groundwater (option) |
 | `sensors/ec-sen0244-adc.yaml` | EC module output on `GPIO6` (`ec_voltage`) | groundwater, brook lite |
-| `gateway/gateway-base.yaml` | Wi-Fi, Home Assistant API, OTA, LoRa radio, Wi-Fi signal sensor, `water_calc.h`; set `gateway_ap_ssid`, `lora_frequency` | all three gateways |
-| `gateway/opensensemap.yaml` | `upload_to_opensensemap` script (lists of sensor IDs, values and decimals; NaN values are skipped); set `gateway_useragent` | all three gateways |
+| `gateway/gateway-base.yaml` | Wi-Fi with hotspot fallback, web page with settings, optional Home Assistant API (no reboot without it), OTA, LoRa radio, Wi-Fi signal sensor, `water_calc.h`; set `gateway_ap_ssid`, `lora_frequency` | all three gateways |
+| `gateway/opensensemap.yaml` | `upload_to_opensensemap` script (lists of sensor titles, values and decimals; sensor IDs are looked up by title; NaN values and unknown titles are skipped); set `gateway_useragent` | all three gateways |
 | `include/water_calc.h` | `tl136_loop_ma()`, `tl136_column_m()`, `sen0244_ec25()`; for the ultrasonic station `speed_of_sound_ms()`, `ultrasonic_corrected_m()`, `median_valid_m()` | lambdas in nodes and gateways |
 
 **How a project uses them:** as ESPHome packages, with a path relative to the project file, for example in `groundwater/esphome/nodes/common-well-node.yaml`:

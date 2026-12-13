@@ -1,6 +1,6 @@
 # Everything the gateway needs for ONE brook station. Instantiated from brook-lite-gateway.yaml
-# with these variables: st, st_label, node_name, range_m, sensor_height, box_id, token,
-# level_id, temp_id, ec_id, air_temp_id, air_hum_id, pressure_id.
+# with these variables: st, st_label, node_name, range_m, sensor_height, box_id, token.
+# box_id and token are only the initial values: change them on the gateway's web page.
 # remote_id / broadcast_id behaviour: ESPHome packet_transport [R2] (`internal: false` verified by `esphome config` [R9]).
 # The remote_id values (d, t, ec, at, ah, ap, v) must match `broadcast_id` in common-brook-node.yaml.
 
@@ -11,6 +11,32 @@ globals:
   - id: ${st}_seen
     type: bool
     initial_value: 'false'
+
+text:
+  # openSenseMap box and access token: set them on the gateway's web page (or in secrets.yaml
+  # before the first flash). Survive reboots. The sensor IDs are looked up automatically.
+  - platform: template
+    id: ${st}_osem_box_id
+    name: "${st_label} openSenseMap Box ID"
+    entity_category: config
+    icon: mdi:map-marker-radius
+    optimistic: true
+    restore_value: true
+    initial_value: "${box_id}"
+    min_length: 0
+    max_length: 32
+    mode: text
+  - platform: template
+    id: ${st}_osem_token
+    name: "${st_label} openSenseMap Access Token"
+    entity_category: config
+    icon: mdi:key
+    optimistic: true
+    restore_value: true
+    initial_value: "${token}"
+    min_length: 0
+    max_length: 80
+    mode: password
 
 number:
   # Height of the TL-136 pressure port above the ZERO of the staff gauge (negative if the
@@ -133,20 +159,25 @@ sensor:
         - delay: 1s
         - script.execute:
             id: upload_to_opensensemap      # shared/esphome/gateway/opensensemap.yaml
-            box_id: "${box_id}"
-            token: "${token}"
-            sensor_ids: !lambda |-
-              return std::vector<std::string>{"${level_id}", "${temp_id}", "${ec_id}",
-                                              "${air_temp_id}", "${air_hum_id}", "${pressure_id}"};
+            box_id: !lambda 'return id(${st}_osem_box_id).state;'
+            token: !lambda 'return id(${st}_osem_token).state;'
+            # Sensor titles of the project convention (citizen-brook-groundwater). The RAW water
+            # column is uploaded; the level in m TAW is calculated on the project map from the
+            # box description, so the gateway holds no site data that openSenseMap needs.
+            titles: !lambda |-
+              return std::vector<std::string>{"water_above_sensor", "water_temperature",
+                                              "electrical_conductivity", "air_temperature",
+                                              "air_humidity", "air_pressure", "battery_voltage"};
             values: !lambda |-
-              // When the sensor is dry the level is unknown (only "below the sensor"), and a dry
-              // EC probe reads ~0, so neither is uploaded then.
+              // When the sensor is dry the water column is unknown (only "below the sensor"), and a
+              // dry EC probe reads ~0, so neither is uploaded then.
               float col = id(${st}_water_column_m).state;
               bool dry = isnan(col) || col < 0.03f;
-              return std::vector<float>{dry ? NAN : id(${st}_level).state, id(${st}_temp_c).state,
+              return std::vector<float>{dry ? NAN : col, id(${st}_temp_c).state,
                                         dry ? NAN : id(${st}_ec_us).state, id(${st}_air_temp).state,
-                                        id(${st}_air_humidity).state, id(${st}_air_pressure).state};
-            decimals: !lambda 'return std::vector<int>{3, 2, 0, 1, 0, 1};'
+                                        id(${st}_air_humidity).state, id(${st}_air_pressure).state,
+                                        id(${st}_battery_v).state};
+            decimals: !lambda 'return std::vector<int>{3, 2, 0, 1, 0, 1, 2};'
 
 binary_sensor:
   # True when the water has dropped to or below the TL-136 (very low flow, or the probe moved)

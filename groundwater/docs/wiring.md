@@ -18,7 +18,7 @@
 * Voltage across the shunt: 4 mA = 0.40 V (0 m), 20 mA = 2.00 V (5 m). This stays inside the ESP32-S3 ADC range, unlike 160 Ω (3.2 V).
 * The **1 kΩ + zener** protect `GPIO5`. If the transmitter fails short onto the 18 V rail, the zener clamps the pin near 3.6 V and the 1 kΩ limits the current (about 15 mA). Without them an ESP32-S3 pin would see up to 18 V.
 * Check the zener's leakage near 2 V (should be negligible). If the reading at 20 mA is more than about 10 mV low, use a TVS or a BAT54S Schottky clamp (one diode to `GND`, one to `3V3`) instead.
-* The **gateway** converts the shunt voltage (sent raw by the node) to current with `wN_shunt_ohm` (default 100.0). Measure your actual resistor and set `w1_shunt_ohm: "100.3"` (for example) in `esphome/gateway/water-well-gateway.yaml`.
+* The **gateway** converts the shunt voltage (sent raw by the node) to current with `wN_shunt_ohm` (default 100.0). Measure your actual resistor and set it as *Shunt Resistance* on the gateway's web page (for example 100.3), or as the initial `w1_shunt_ohm` in `esphome/gateway/water-well-gateway.yaml`.
 * **Valid range:** 3.5 mA to 22 mA. Outside it the node reports *unavailable* (broken wire, short, boost fault).
 
 ### Optional: ADS1115 for the depth channel (built into the firmware)

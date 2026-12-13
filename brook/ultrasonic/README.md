@@ -43,7 +43,7 @@ temperature every day and night. The node corrects every reading with the BME280
 ## Key features
 * **Nothing in the water:** install and maintain everything from the bank or the bridge.
 * **Level against the staff gauge:** the gateway subtracts the measured distance from an editable
-  *Sensor Height Above Gauge Zero*. If the bracket moves, change one number in Home Assistant; no reflashing.
+  *Sensor Height Above Gauge Zero*. If the bracket moves, change one number on the gateway's web page or in Home Assistant; no reflashing. (This level is for local display; openSenseMap gets the raw distance.)
 * **Robust reading:** 7 pings per reading, median of the valid ones, blind-zone and range checks; the number
   of valid echoes and their spread are sent along, so a bad mounting spot shows up on the dashboard.
 * **Flags:** *Water Near Sensor* (flood reaching the sensor's blind zone) and *No Echo*.
@@ -108,16 +108,19 @@ correction), and the docs on the Heltec V3 and the references.
 (`vbat_ctrl_active_low`, see [`shared/docs/heltec-v3.md`](../../shared/docs/heltec-v3.md)). `GPIO35` is the status LED.*
 
 ### 2. Register the station on openSenseMap
-1. Create a free account at **openSenseMap.org** and click **New senseBox**.
-2. Place the marker at the brook and add four custom sensors:
-   * **Water Level** (unit `m`)
-   * **Air Temperature** (unit `°C`)
-   * **Air Humidity** (unit `%`)
-   * **Air Pressure** (unit `hPa`)
-3. Copy the **senseBox ID**, the **access token** and the four **sensor IDs**.
+1. Create a free account at **openSenseMap.org** and click **New senseBox** (manual setup).
+2. Place the marker, set the grouptag `citizen-brook-groundwater` and add these custom sensors, **with exactly these titles**:
+   * `distance_sensor_to_water` (unit `m`)
+   * `air_temperature` (unit `°C`)
+   * `air_humidity` (unit `%`)
+   * `air_pressure` (unit `hPa`)
+   * `battery_voltage` (unit `V`, optional)
+3. Copy the **senseBox ID** and the **access token**. You do not need the sensor IDs: the gateway looks them up by title.
+
+The gateway uploads the **raw** measurement; the level in m TAW is calculated on the project map from the metadata in the box description. See **[gateway setup](../../shared/docs/gateway-setup.md)**.
 
 ### 3. Configure & flash
-1. Copy `esphome/secrets.yaml.example` to `esphome/secrets.yaml` and fill it in.
+1. Copy `esphome/secrets.yaml.example` to `esphome/secrets.yaml` and fill it in. Wi-Fi, openSenseMap box ID and token may stay empty: you can set them later on the gateway (hotspot and web page, see [gateway setup](../../shared/docs/gateway-setup.md)).
 2. Run `esphome/sync-secrets.sh` (ESPHome only reads `secrets.yaml` from the folder of the config it builds).
 3. **Gateway:** `esphome run esphome/gateway/brook-ultrasonic-gateway.yaml` on the indoor Heltec V3 via USB-C.
 4. **Node:** `esphome run esphome/nodes/brook-ultrasonic-node-1.yaml`. The node sleeps right after each reading:
@@ -131,7 +134,8 @@ permission first.**
 
 ![Installation over the brook](docs/img/installation.svg)
 
-### 5. Home Assistant
+### 5. Optional: Home Assistant
+Not needed: the gateway uploads to openSenseMap on its own, and its settings are on its web page ([gateway setup](../../shared/docs/gateway-setup.md)). If you run Home Assistant:
 1. Adopt `brook-ultrasonic-gateway` under **Settings > Devices & Services > ESPHome** (use the `api_encryption_key`).
 2. Paste `home-assistant/dashboard-card.yaml` into a manual card (check the entity IDs first).
 

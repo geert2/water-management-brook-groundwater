@@ -8,7 +8,7 @@ Cheap analog EC/TDS probes vary from batch to batch, and the longer cable change
 
 | Project | Gain / offset | Re-flash | Notes |
 | :-- | :-- | :-- | :-- |
-| `groundwater/` | `wN_ec_gain`, `wN_ec_offset` in `esphome/gateway/water-well-gateway.yaml` | the **gateway** (over Wi-Fi) | set `wN_ec_calibrated: "1"` afterwards; the raw voltage stays visible as *EC Raw Voltage* |
+| `groundwater/` | *EC Gain*, *EC Offset* on the gateway's web page (initial values `wN_ec_gain`, `wN_ec_offset` in `esphome/gateway/water-well-gateway.yaml`) | the **gateway**, no re-flash | switch on *EC Calibrated* afterwards; the raw voltage stays visible as *EC Raw Voltage* |
 | `brook/lite/` | `ec_gain`, `ec_offset` in `esphome/nodes/brook-lite-node-1.yaml` | the **node** (USB) | |
 
 Start with gain `"1.0"` and offset `"0.0"`, so you read the uncalibrated value.

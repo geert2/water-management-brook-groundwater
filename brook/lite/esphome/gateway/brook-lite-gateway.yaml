@@ -1,5 +1,5 @@
 # BROOK LITE indoor LoRa gateway: receives the node packets (water level, water temperature, EC,
-# air temperature, humidity and pressure), exposes them to Home Assistant and uploads to openSenseMap.
+# air temperature, humidity and pressure), uploads them to openSenseMap and (optionally) exposes them to Home Assistant.
 #
 # Sources: ESPHome packet_transport [R2], sx126x [R1], http_request [R6]; openSenseMap upload [R26][R27][R28]
 # (see shared/docs/REFERENCES.md).
@@ -25,12 +25,6 @@ substitutions:
   s1_sensor_height: !secret station_1_sensor_height_m
   s1_box_id: !secret station_1_osem_box_id
   s1_token: !secret station_1_osem_token
-  s1_level_id: !secret station_1_osem_level_id
-  s1_temp_id: !secret station_1_osem_water_temp_id
-  s1_ec_id: !secret station_1_osem_ec_id
-  s1_air_temp_id: !secret station_1_osem_air_temp_id
-  s1_air_hum_id: !secret station_1_osem_air_hum_id
-  s1_pressure_id: !secret station_1_osem_pressure_id
 
 packages:
   gateway_base: !include ../../../../shared/esphome/gateway/gateway-base.yaml
@@ -45,12 +39,6 @@ packages:
       sensor_height: ${s1_sensor_height}
       box_id: ${s1_box_id}
       token: ${s1_token}
-      level_id: ${s1_level_id}
-      temp_id: ${s1_temp_id}
-      ec_id: ${s1_ec_id}
-      air_temp_id: ${s1_air_temp_id}
-      air_hum_id: ${s1_air_hum_id}
-      pressure_id: ${s1_pressure_id}
 
 esphome:
   name: brook-lite-gateway

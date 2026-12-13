@@ -1,5 +1,12 @@
 # Changes after the technical review
 
+## Gateway without Home Assistant, raw values to openSenseMap (13 December 2026)
+* **Home Assistant is optional.** The gateway no longer reboots every 15 minutes when no Home Assistant connects (`api: reboot_timeout: 0s`). It uploads to openSenseMap on its own.
+* **Settings on the gateway's web page** (`web_server`, user `admin`, password = `ap_password`): openSenseMap box ID and access token per station, plus the calibration (*Shunt Resistance*, *Depth Zero Offset*, *Depth Span Scale*, *EC Gain*, *EC Offset* and the *Calibrated* switches), so a recalibration no longer needs a re-flash. They are stored in the gateway and survive re-flashing; the values in `secrets.yaml` / the gateway YAML are only the initial values. Wi-Fi can be set through the existing hotspot (captive portal).
+* **No sensor IDs any more:** the gateway looks them up by title (`GET /boxes/<box>/sensors`). Remove the `*_osem_*_id` lines from your `secrets.yaml`.
+* **Raw values with the convention titles** (grouptag `citizen-brook-groundwater`): `water_above_sensor`, `electrical_conductivity`, `water_temperature`, `air_pressure`, `battery_voltage`. The level (depth below ground) is still calculated on the gateway for local display, but no longer uploaded: the project map calculates it from the box description. **Rename the sensors of an existing box** on openSenseMap to these titles.
+* See `shared/docs/gateway-setup.md`.
+
 ## Boost switch shared with brook/lite (26 November 2026)
 * **Through-hole switch:** the switch is now a **BC327 PNP + BC337 NPN** transistor pair (10 kΩ, 470 Ω, 4.7 kΩ, 100 kΩ), all normal-legged parts from Otronic. The SMD AO3401A needed hard-to-get adapters and the through-hole NDP6020P is discontinued. The old AO3401A + 2N7000 version still works; firmware unchanged.
 * The `GPIO7` output now comes from `shared/esphome/heltec-v3/boost-switch.yaml`; the switch diagram moved to `shared/docs/img/`, with a new guide `shared/docs/boost-switch.md` (parts, 2N7000 alternative, soldering the SOT-23 MOSFET on an adapter, bench test). Firmware unchanged (`esphome config` renders identically).

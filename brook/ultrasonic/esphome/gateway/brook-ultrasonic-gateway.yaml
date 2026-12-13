@@ -28,10 +28,6 @@ substitutions:
   s1_sensor_height: !secret station_1_sensor_height_m
   s1_box_id: !secret station_1_osem_box_id
   s1_token: !secret station_1_osem_token
-  s1_level_id: !secret station_1_osem_level_id
-  s1_air_temp_id: !secret station_1_osem_air_temp_id
-  s1_air_hum_id: !secret station_1_osem_air_hum_id
-  s1_pressure_id: !secret station_1_osem_pressure_id
 
 packages:
   gateway_base: !include ../../../../shared/esphome/gateway/gateway-base.yaml
@@ -46,10 +42,6 @@ packages:
       near_m: "0.40"               # "Water Near Sensor" below this distance (blind zone ~0.22 m + margin)
       box_id: ${s1_box_id}
       token: ${s1_token}
-      level_id: ${s1_level_id}
-      air_temp_id: ${s1_air_temp_id}
-      air_hum_id: ${s1_air_hum_id}
-      pressure_id: ${s1_pressure_id}
 
 esphome:
   name: brook-ultrasonic-gateway
