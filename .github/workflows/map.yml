@@ -1,0 +1,27 @@
+name: Map
+
+on:
+  push:
+    paths: ['map/**', '.github/workflows/map.yml']
+  pull_request:
+    paths: ['map/**', '.github/workflows/map.yml']
+  workflow_dispatch:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Conversion tests
+        run: node --test map/test/*.test.js
+      - name: PHP syntax
+        run: php -l map/wordpress/citizen-water-map/citizen-water-map.php
+      - name: Build plugin zip
+        run: map/build-plugin.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: citizen-water-map
+          path: map/dist/citizen-water-map.zip
