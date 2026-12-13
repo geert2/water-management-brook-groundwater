@@ -40,6 +40,9 @@ The git history of both original repositories is kept: `git log -- groundwater/`
 ## Secrets
 Every project has an `esphome/secrets.yaml.example`. Copy it to `secrets.yaml` in the same folder (it is git-ignored) and fill it in. Never commit a real `secrets.yaml`.
 
+## Roadmap
+Next stage: a LoRaWAN node firmware for The Things Network, so participants no longer need their own gateway. See [`ROADMAP.md`](ROADMAP.md).
+
 ## Contributing
 * One pull request per project where possible; CI checks every config on every push.
 * Field reports (what worked, what broke, real battery life) are very welcome as issues.
