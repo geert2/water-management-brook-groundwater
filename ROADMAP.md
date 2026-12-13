@@ -16,10 +16,16 @@ A second node firmware that sends over **LoRaWAN** to **The Things Network (TTN)
 * **Adding a node** is a registration in the TTN console, not a YAML change and re-flash of a gateway.
 * Same sensor titles and raw values as stage 1 (project convention, grouptag `citizen-brook-groundwater`), so the project map does not change.
 
-### How
-* **Firmware:** ESPHome has no LoRaWAN stack (its `sx126x` component is raw LoRa only), so the LoRaWAN node is written in Arduino / PlatformIO with **RadioLib** (LoRaWAN 1.0.x/1.1, supports the SX1262 on the Heltec V3). OTAA join, session kept in RTC memory / flash across deep sleep so the node does not re-join every cycle.
-* **Sensors:** the same hardware and the same reading sequence as stage 1 (boost switch, TL-136, DS18B20, SEN0244, BME280, JSN-SR04T). Calibration formulas from `shared/esphome/include/water_calc.h` can be reused as plain C++.
+### How (researched 13 December 2026)
+ESPHome itself has no LoRaWAN stack: its `sx126x` / `sx127x` components are raw LoRa only. Three ways, in order of preference:
+
+1. **Stay in ESPHome with the external component [`lorawan-for-esphome`](https://github.com/moellere/lorawan-for-esphome)** (MIT, RadioLib inside). It does OTAA join, keeps the session and DevNonces in flash, supports SX1262, ESP-IDF, ESPHome's `deep_sleep` (one uplink per wake) and binds any ESPHome sensor into a compact typed payload, with a matching decoder. Our sensor packages could stay as they are; only `packet_transport` is replaced. **But:** it is pre-alpha (v0.1.0, October 2026), one maintainer, tested on hardware only in **US915** on a Heltec **V4**; EU868 compiles but has never transmitted, and the Heltec V3 is not tested. Its deep-sleep mode (wait up to 10 s for the sensors, uplink, sleep) must be fitted to our own measuring script (boost switch, warm-up). It needs its own SPI bus (fine on the Heltec V3). Plan: a bench test on a V3 with EU868 against TTN, then report back upstream.
+2. **Plain C++ with RadioLib** (Arduino / PlatformIO), if option 1 does not hold. RadioLib's LoRaWAN stack is used with TTN on EU868 and there are Heltec V3 examples. The sensor code is rewritten in C++ (formulas from `shared/esphome/include/water_calc.h` can be reused); we lose ESPHome's YAML convenience.
+3. **A separate certified LoRaWAN modem** (RAK3172 or Seeed LoRa-E5/Wio-E5, STM32WL) on a UART, driven from ESPHome with AT commands. The most robust stack (certified, EU868 proven on TTN), and ESPHome stays; but it is extra hardware (~€10-15) and the Heltec's own radio goes unused (a plain ESP32-S3 board would do).
+
+Common to all three:
 * **Payload:** a compact binary payload (about 12-20 bytes) and a TTN payload formatter that turns it into the convention's sensor titles for openSenseMap. Where calibration now lives on the gateway (groundwater), it moves to the formatter or to the node.
+* **Keys per node** (DevEUI, JoinEUI, AppKey) are compiled in: one build per node, flashed over USB (or ESP Web Tools). Do not full-erase on a re-flash, or flush the DevNonces in the TTN console.
 * **Both radios on one node** (raw LoRa *and* LoRaWAN) is possible but not planned: double airtime and battery use, two paths to maintain.
 
 ### Measuring interval
