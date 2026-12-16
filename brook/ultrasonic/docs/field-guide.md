@@ -151,7 +151,7 @@ just touches the water, and compare with *Distance To Water*. They should agree 
 | :-- | :-- | :-- |
 | *No Echo* all the time, also on the bench | wiring (Trig/Echo swapped), echo divider used at 3.3 V, mode pad set, V2.0 board at 3.3 V | check `wiring.md` sections 1 and 3; log shows "Measurement start timed out" |
 | *No Echo* only in the field | too high above the water, tilted, ripples/foam, spray | lower the sensor, level it, 5 V option, calmer spot |
-| *No Echo* during a flood, with *Water Near Sensor* before it | water in the blind zone | expected: the level is above H − 0.22 m. Mount higher if this happens often |
+| *No Echo* during a flood, with *Water Near Sensor* before it | water in the blind zone | expected: the level is above H − 0.22 m. *Water Near Sensor* stays on until a valid reading shows the water lower again. Mount higher if this happens often |
 | Level **too high** and almost constant, does not follow rain | side echo from a bank, plants, a wall or a pier | clear the cone (section 3), move the arm further out, cut vegetation |
 | Level jumps between two values | two reflectors at almost the same distance (water and an object) | as above; *Echo Spread* is large |
 | *Valid Echoes* 4-6 and *Echo Spread* > 3 cm | wind ripples, rain, foam, weak echo | normal in storms; if permanent: lower mounting, hood, 5 V option |

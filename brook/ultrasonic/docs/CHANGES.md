@@ -1,5 +1,12 @@
 # Changes
 
+## Review fixes (16 December 2026)
+* **Flood alarm no longer drops out at the peak.** When the water rose into the 22 cm blind zone, the distance became unknown and *Water Near Sensor* went to unknown with it. It now stays on through *No Echo* until a valid reading shows the water below `near_m` again.
+* **Low battery is not "No Echo".** In low-battery mode the node skips the sensors; the gateway sees that no measurement was made (the echo count is unknown, not 0) and leaves *No Echo* unknown instead of switching it on.
+* **Packet counter** (broadcast ID `q`), as on `groundwater/` and `brook/lite/`: new diagnostics *Packet Counter*, *Readings Lost* and *Node Resets*. Flash the node and the gateway together.
+
+Validated and compiled with ESPHome 2026.11.1. Not tested on hardware.
+
 ## Gateway without Home Assistant, raw values to openSenseMap (13 December 2026)
 * **Home Assistant is optional.** The gateway no longer reboots every 15 minutes when no Home Assistant connects (`api: reboot_timeout: 0s`). It uploads to openSenseMap on its own.
 * **Settings on the gateway's web page** (`web_server`, user `admin`, password = `ap_password`): openSenseMap box ID and access token per station. They are stored in the gateway and survive re-flashing; the values in `secrets.yaml` / the gateway YAML are only the initial values. Wi-Fi can be set through the existing hotspot (captive portal).

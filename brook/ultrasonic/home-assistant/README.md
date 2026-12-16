@@ -19,8 +19,9 @@ Entities (prefix `Brook`):
 | `Air Temperature`, `Air Humidity`, `Air Pressure` | BME280 in the radiation shield next to the sensor |
 | `Battery Voltage` | node battery (diagnostic) |
 | `Node Online` | false after 35 min without a packet |
-| `Water Near Sensor` | the water is less than 0.40 m from the sensor (flood); the level may be higher than shown |
-| `No Echo` | the last reading had no usable echo |
+| `Water Near Sensor` | the water is less than 0.40 m from the sensor (flood); the level may be higher than shown. Stays on through *No Echo* until a valid reading shows the water lower again |
+| `No Echo` | the last reading had no usable echo (unknown, not on, when the node skipped measuring because of a low battery) |
+| `Packet Counter`, `Readings Lost`, `Node Resets` | diagnostics: lost packets and node restarts after a power loss |
 
 Useful automations:
 * "Water Level above *x* m" (your local flood warning level from the staff gauge)

@@ -41,7 +41,7 @@ D_{contact} = D_{roots}(t) + z_k
 T_{contact} = \frac{D_{contact} - D_{GW}}{r_{fall}}
 ```
 
-where D\_GW is the measured depth below surface and r\_fall the fall rate in cm/day. Today's fall rate comes straight from the last 3–7 days of sensor data. For the forecast, the fall rate follows from a simple water balance:
+where D\_GW is the measured depth below surface and r\_fall the fall rate in cm/day. When the water table is steady or rising (r\_fall ≤ 0) there is no countdown: the field stays green while D\_GW is above the contact depth. Today's fall rate comes straight from the last 3–7 days of sensor data. For the forecast, the fall rate follows from a simple water balance:
 
 ```math
 r_{fall} \approx \frac{ET_{c,gw} - P_{eff} + q_{drain} + q_{lat}}{10 \cdot S_y}
@@ -84,7 +84,7 @@ The indicator feeds nine decisions; the triggers are starting values for sandy s
 | Nov–Mar | Hold water back: raise controlled drains and weirs | Field work done and water table deeper than \~0.5 m | Every 10 mm kept raises the water table about 4 cm on sand and 7–10 cm on light sandy loam; OP-PEIL saw under 10 mm drain loss vs \~170 mm in dry 2025 | B3, E |
 | Feb–Apr | Lower drain level 1–2 weeks before tillage or sowing | Water table shallower than \~0.5 m and wet forecast | Towards drains water flows about 1 m/day in sand, so the water table near drains drops within days; on loam it takes weeks | B2 |
 | Apr–May | Go/no-go for sowing and field traffic | Water table deeper than \~0.5–0.6 m (loamy sand) | Bearing capacity | – |
-| Jun–Sep | Time irrigation | Fewer than 7 days to loss of contact (section 2) and a rain deficit over the next 7 days; skip while still in contact | Groundwater supplies about 2 mm/day at the contact depth, more when shallower, of the 3.0–4.2 mm/day a full crop uses | 2, A, G |
+| Jun–Sep | Time irrigation | Plan at fewer than 7 days to loss of contact (section 2) with a rain deficit over the next 7 days (orange); irrigate once contact is lost (red), not while the crop still reaches the groundwater | Groundwater supplies about 2 mm/day at the contact depth, more when shallower, of the 3.0–4.2 mm/day a full crop uses | 2, A, G |
 | Jun–Sep | Size irrigation | One round = the current root-zone deficit, at most the root zone's plant-available water | Potato on sand: about 25 mm; on light sandy loam about 45 mm. More drains below the roots | B3 |
 | After a storm | Reopen drains, keep machines off, delay nitrogen | Rise faster than 5 cm/day or water table within 0.3 m | 5 cm/day is about 12 mm net recharge on sand, about 6 mm on light sandy loam | B3 |
 | Spring and autumn | Delay fertiliser on wet fields | Water table shallower than \~0.5 m | Leaching and denitrification risk | – |

@@ -1,5 +1,12 @@
 # Changes after the technical review
 
+## EC read with the 18 V loop off (16 December 2026)
+* Same measurement order as `brook/lite/`: BME280, water temperature and **EC are read first, with the boost converter off**, so no loop current flows in the water while the EC probe is excited. Then the boost converter is switched on, the TL-136 gets `warmup` to settle, the depth is read and the boost converter is switched off again. The DS18B20 converts in the background meanwhile.
+* `ds18b20_wait` is replaced by `ds18b20_wait_rest` (default 0 ms; only needed if you set `warmup` below 800 ms). If you set `ds18b20_wait` in a node file, remove it.
+* The boost converter is on only for `warmup` plus the depth reading (about 1 s) instead of `warmup` + 900 ms.
+
+Validated and compiled with ESPHome 2026.11.1 (ESP ADC and ADS1115 nodes). Not tested on hardware.
+
 ## Gateway without Home Assistant, raw values to openSenseMap (13 December 2026)
 * **Home Assistant is optional.** The gateway no longer reboots every 15 minutes when no Home Assistant connects (`api: reboot_timeout: 0s`). It uploads to openSenseMap on its own.
 * **Settings on the gateway's web page** (`web_server`, user `admin`, password = `ap_password`): openSenseMap box ID and access token per station, plus the calibration (*Shunt Resistance*, *Depth Zero Offset*, *Depth Span Scale*, *EC Gain*, *EC Offset* and the *Calibrated* switches), so a recalibration no longer needs a re-flash. They are stored in the gateway and survive re-flashing; the values in `secrets.yaml` / the gateway YAML are only the initial values. Wi-Fi can be set through the existing hotspot (captive portal).
@@ -101,7 +108,6 @@ The configs had only been checked with `esphome config`. The first real `esphome
 * **Boost switch timing:** the MT3608 is no longer switched on at boot. It is switched on after the battery reading, so the battery voltage (and the low-battery decision) is measured without the 18 V loop load; the TL-136 then gets `warmup` to settle.
 
 ## Not implemented (ideas)
-* Reading EC and temperature while the 18 V loop is off (the MOSFET switch exists now, the firmware does not yet use it that way).
 * Double transmission / acknowledgements, rolling codes, node maintenance mode with Wi-Fi OTA.
 * `createdAt` timestamps on openSenseMap uploads and retry queue.
 * Confirm the dashboard entity IDs and the openSenseMap authentication against your own box (the openSenseMap API has been changing).
