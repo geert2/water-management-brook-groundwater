@@ -21,7 +21,8 @@ substitutions:
   low_battery_sleep_minutes: "360"
   warmup: 1000ms                 # settling time after the boost converter (GPIO7) is switched on, after the battery reading.
                                  # The TL-136 loop needs to settle; verify on the bench (the Meetbeek set waits 3 s).
-  ds18b20_wait: 900ms            # DS18B20 12-bit conversion takes up to 750 ms [R23]
+  ds18b20_wait_rest: 0ms         # extra wait for the DS18B20 (up to 750 ms [R23]) after the depth reading;
+                                 # 0 is fine while warmup >= 800ms, otherwise set it to 800ms - warmup
   tx_wait: 1500ms                # airtime + margin before the radio sleeps. Semtech AN1200.13 formula [R22]:
                                  # 30-110 byte frames take about 0.23-0.6 s at SF9 / 125 kHz / CR 4/5
   # Calibration (shunt value, zero offset, span, EC gain/offset) is NOT done here any more.
@@ -161,16 +162,19 @@ script:
                 id: deep_sleep_control
                 sleep_duration: !lambda 'return (uint32_t) ${low_battery_sleep_minutes} * 60000UL;'
 
-      # Normal cycle
+      # Normal cycle (same order as brook/lite)
+      # a) Air, water temperature and EC with the 18 V loop OFF: no loop current in the water
+      #    while the EC probe is excited, and less energy. The DS18B20 converts in the background.
       - output.turn_on: vext_power         # already on; harmless
-      - output.turn_on: boost_power        # MT3608 on only now, so the battery was read without the 18 V loop load
-      - delay: ${warmup}
       - component.update: bme280_hub
-      - component.update: groundwater_temp_c
-      - component.update: depth_voltage    # starts the (ADS1115) conversion
+      - component.update: groundwater_temp_c   # starts the conversion (up to 750 ms)
       - component.update: ec_voltage
-      - delay: ${ds18b20_wait}             # DS18B20 / BME280 / ADS1115 results arrive meanwhile
+      # b) Depth: boost on only now, so the battery was read without the loop load
+      - output.turn_on: boost_power
+      - delay: ${warmup}                   # TL-136 settles; the DS18B20 result arrives meanwhile
+      - component.update: depth_voltage    # ESP ADC or ADS1115: the read is finished when this returns
       - output.turn_off: boost_power
+      - delay: ${ds18b20_wait_rest}        # rest of the DS18B20 conversion if warmup is shorter than 750 ms
       - output.turn_off: vext_power
       - component.update: tx_seq
       - component.update: lora_transport    # broadcast the raw values + sequence number
