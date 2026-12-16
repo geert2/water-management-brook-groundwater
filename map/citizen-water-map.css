@@ -1,0 +1,24 @@
+/* Citizen water map. Colours: text and grid tokens of the validated chart palette. */
+.citizen-water-map { width: 100%; height: 600px; min-height: 320px; }
+.citizen-water-map .cwm-popup h3 { margin: 0 0 2px; font-size: 15px; color: #191919; }
+.citizen-water-map .cwm-type { margin: 0 0 6px; color: #666666; font-size: 12px; }
+.citizen-water-map .cwm-warn { margin: 0 0 6px; color: #666666; font-size: 12px; font-style: italic; }
+.citizen-water-map .cwm-values { border-collapse: collapse; font-size: 13px; margin-bottom: 6px; }
+.citizen-water-map .cwm-values th { text-align: left; font-weight: normal; color: #666666; padding: 1px 10px 1px 0; }
+.citizen-water-map .cwm-values td { color: #191919; font-variant-numeric: tabular-nums; }
+.citizen-water-map .cwm-chart { margin: 6px 0; }
+.citizen-water-map .cwm-chart figcaption { font-size: 12px; color: #666666; margin-bottom: 2px; }
+.citizen-water-map .cwm-chart-wrap { position: relative; }
+.citizen-water-map .cwm-chart svg { width: 100%; height: auto; display: block; touch-action: none; }
+.citizen-water-map .cwm-grid { stroke: #e7e7e7; stroke-width: 1; }
+.citizen-water-map .cwm-cross { stroke: #9c9c9c; stroke-width: 1; }
+.citizen-water-map .cwm-axis { font-size: 9px; fill: #666666; font-variant-numeric: tabular-nums; }
+.citizen-water-map .cwm-tip { position: absolute; top: 0; right: 0; background: #ffffff; border: 1px solid #e7e7e7;
+  border-radius: 4px; padding: 2px 6px; font-size: 11px; color: #191919; pointer-events: none; }
+.citizen-water-map .cwm-table summary { font-size: 12px; color: #666666; cursor: pointer; }
+.citizen-water-map .cwm-table table { font-size: 11px; max-height: 160px; display: block; overflow-y: auto; }
+.citizen-water-map .cwm-legend { background: #ffffff; padding: 6px 8px; border-radius: 4px; font-size: 12px; color: #191919;
+  box-shadow: 0 1px 4px rgba(0,0,0,.2); line-height: 18px; }
+.citizen-water-map .cwm-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+.citizen-water-map .cwm-error { position: absolute; z-index: 1000; top: 10px; left: 50px; background: #ffffff; padding: 6px 10px;
+  border-radius: 4px; color: #191919; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
