@@ -3,7 +3,7 @@
 # near_m, box_id, token. box_id and token are only the initial values: change them on the
 # gateway's web page.
 # remote_id / broadcast_id behaviour: ESPHome packet_transport [R2].
-# The remote_id values (d, n, s, at, ah, ap, v) must match `broadcast_id` in common-ultrasonic-node.yaml.
+# The remote_id values (d, n, s, at, ah, ap, q, v) must match `broadcast_id` in common-ultrasonic-node.yaml.
 
 globals:
   - id: ${st}_last_rx_ms
@@ -12,6 +12,25 @@ globals:
   - id: ${st}_seen
     type: bool
     initial_value: 'false'
+  # Did the last frame contain a measurement? false in the node's low-battery mode, when it
+  # skips the sensors and the echo count arrives as unknown (NaN).
+  - id: ${st}_measured
+    type: bool
+    initial_value: 'false'
+  # Water Near Sensor: -1 unknown, 0 no, 1 yes. Kept on through "no echo" while the water
+  # is in the blind zone (see the binary sensor below).
+  - id: ${st}_near
+    type: int
+    initial_value: '-1'
+  - id: ${st}_last_seq
+    type: uint32_t
+    initial_value: '0'
+  - id: ${st}_lost_total
+    type: int
+    initial_value: '0'
+  - id: ${st}_reset_total
+    type: int
+    initial_value: '0'
 
 text:
   # openSenseMap box and access token: set them on the gateway's web page (or in secrets.yaml
@@ -142,6 +161,43 @@ sensor:
     state_class: measurement
     accuracy_decimals: 1
 
+  # Packet counter: lost readings and node resets (counter started again at 1 = power loss).
+  - platform: packet_transport
+    provider: ${node_name}
+    id: ${st}_seq
+    remote_id: q
+    internal: false
+    name: "${st_label} Packet Counter"
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    on_value:
+      then:
+        - lambda: |-
+            uint32_t seq = (uint32_t) x;
+            if (id(${st}_last_seq) != 0) {
+              if (seq > id(${st}_last_seq)) id(${st}_lost_total) += (int) (seq - id(${st}_last_seq) - 1);
+              else if (seq < id(${st}_last_seq)) id(${st}_reset_total) += 1;   // counter went back: node lost power
+            }
+            id(${st}_last_seq) = seq;
+            id(${st}_lost).publish_state(id(${st}_lost_total));
+            id(${st}_resets).publish_state(id(${st}_reset_total));
+
+  - platform: template
+    id: ${st}_lost
+    name: "${st_label} Readings Lost"
+    state_class: total_increasing
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: never
+
+  - platform: template
+    id: ${st}_resets
+    name: "${st_label} Node Resets"
+    state_class: total_increasing
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    update_interval: never
+
   # The battery value is the last one in each packet, so it triggers the upload.
   - platform: packet_transport
     provider: ${node_name}
@@ -159,6 +215,17 @@ sensor:
         - lambda: |-
             id(${st}_last_rx_ms) = millis();
             id(${st}_seen) = true;
+            // All values of this frame have arrived (battery is the last one).
+            bool measured = !isnan(id(${st}_echo_count).state);
+            id(${st}_measured) = measured;
+            float d = id(${st}_distance_m).state;
+            if (!isnan(d)) {
+              id(${st}_near) = d < ${near_m} ? 1 : 0;
+            } else if (measured && id(${st}_near) != 1) {
+              id(${st}_near) = -1;    // no echo and the water was not near: unknown
+            }
+            // measured, no echo, water was near: stays 1 (water in the blind zone).
+            // Not measured (low battery): the last state stays.
         - delay: 1s
         - script.execute:
             id: upload_to_opensensemap      # shared/esphome/gateway/opensensemap.yaml
@@ -184,19 +251,22 @@ binary_sensor:
     name: "${st_label} No Echo"
     icon: mdi:access-point-off
     entity_category: diagnostic
+    # Unknown when the node did not measure (low-battery mode): that is not a missing echo.
     lambda: |-
-      if (!id(${st}_seen)) return {};
+      if (!id(${st}_seen) || !id(${st}_measured)) return {};
       return isnan(id(${st}_distance_m).state);
 
   # The water is close to the sensor (flood). Closer than ~0.22 m the sensor is blind, so the
-  # level can be HIGHER than shown, and the next readings may become "No Echo".
+  # level can be HIGHER than shown. When the water rises into the blind zone the readings
+  # become "No Echo"; this sensor then STAYS ON until a valid distance shows the water below
+  # ${near_m} m again, so the alarm does not drop out at the flood peak.
   - platform: template
     name: "${st_label} Water Near Sensor"
     icon: mdi:waves-arrow-up
     lambda: |-
-      float d = id(${st}_distance_m).state;
-      if (isnan(d)) return {};
-      return d < ${near_m};
+      int n = id(${st}_near);
+      if (n < 0) return {};
+      return n == 1;
 
   - platform: template
     name: "${st_label} Node Online"

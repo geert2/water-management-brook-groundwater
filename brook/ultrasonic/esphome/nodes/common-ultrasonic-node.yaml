@@ -88,6 +88,9 @@ packet_transport:
         broadcast_id: ah
       - id: air_pressure
         broadcast_id: ap
+      # Sequence number: the gateway counts lost readings and node resets ("n" is the echo count)
+      - id: tx_seq
+        broadcast_id: q
       - id: battery_voltage_v       # last: the gateway uploads when it arrives
         broadcast_id: v
 
@@ -151,7 +154,18 @@ sensor:
     accuracy_decimals: 3
     update_interval: never
 
-  # 6. Node battery voltage `battery_voltage_v`: shared/esphome/heltec-v3/node-base.yaml.
+  # 6. Sequence number. RTC memory survives deep sleep but not a power loss, so a counter that
+  #    starts again at 1 tells the gateway the node lost power. Local static, no flash wear.
+  - platform: template
+    id: tx_seq
+    update_interval: never
+    internal: true
+    lambda: |-
+      static RTC_DATA_ATTR uint32_t seq = 0;
+      seq++;
+      return (float) seq;
+
+  # 7. Node battery voltage `battery_voltage_v`: shared/esphome/heltec-v3/node-base.yaml.
 
 script:
   - id: measure_and_sleep
@@ -175,6 +189,9 @@ script:
               return !isnan(v) && v > 2.0f && v < ${low_battery_v};
           then:
             - output.turn_off: vext_power
+            # The distance and echo sensors stay unknown (NaN): the gateway sees that no
+            # measurement was made, so it does not report "No Echo".
+            - component.update: tx_seq
             - component.update: lora_transport
             - delay: ${tx_wait}
             - sx126x.set_mode_sleep:
@@ -207,6 +224,7 @@ script:
           id(echo_spread_m).publish_state(isnan(spread) ? NAN : ultrasonic_corrected_m(spread, t, rh));
           ESP_LOGW("us", "pings ok %d/%d, median %.3f m (raw), spread %.3f m, air %.1f C %.0f %%",
                    n_ok, (int) id(us_samples).size(), raw, spread, t, rh);
+      - component.update: tx_seq
       - component.update: lora_transport   # broadcast all values
       - delay: ${tx_wait}
       - sx126x.set_mode_sleep:

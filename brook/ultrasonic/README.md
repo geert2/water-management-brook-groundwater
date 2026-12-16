@@ -46,7 +46,7 @@ temperature every day and night. The node corrects every reading with the BME280
   *Sensor Height Above Gauge Zero*. If the bracket moves, change one number on the gateway's web page or in Home Assistant; no reflashing. (This level is for local display; openSenseMap gets the raw distance.)
 * **Robust reading:** 7 pings per reading, median of the valid ones, blind-zone and range checks; the number
   of valid echoes and their spread are sent along, so a bad mounting spot shows up on the dashboard.
-* **Flags:** *Water Near Sensor* (flood reaching the sensor's blind zone) and *No Echo*.
+* **Flags:** *Water Near Sensor* (flood reaching the sensor's blind zone; stays on while the water is in the blind zone and the readings are *No Echo*) and *No Echo*. Diagnostics: *Readings Lost* and *Node Resets* from a packet counter, as on the other stations.
 * **Bare minimum hardware:** both sensors run from the Heltec's switched 3.3 V (`Vext`); one resistor. No boost
   converter, no shunt, no level shifter. About **€70-100** per node (see [`BOM.md`](BOM.md)).
 * **Battery life:** sensors are only powered for about 1.5 s per cycle. Estimate **14-30 months** on
